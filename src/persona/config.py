@@ -176,5 +176,5 @@ def write_config(
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# persona config (per device). See docs/setup.md."]
     lines += [f"{key} = {_toml_str(cfg[key])}" for key in ("data_dir", "vault_dir", "state_dir") if key in cfg]
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return cfg

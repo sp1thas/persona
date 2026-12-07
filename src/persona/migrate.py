@@ -54,7 +54,7 @@ def migrate(paths: Paths) -> dict:
 
     core_path = data / "core.md"
     if core_path.exists():
-        _, body = store.parse(core_path.read_text())
+        _, body = store.parse(core_path.read_text(encoding="utf-8"))
         store.save(Topic(name=CORE, path=core_path, body=body))
 
     modules = data / "modules"
@@ -67,7 +67,7 @@ def migrate(paths: Paths) -> dict:
             if dest.exists():
                 skipped.append(f"{path.name} (topics/{dest.name} already exists, left in modules/)")
                 continue
-            meta, body = store.parse(path.read_text())
+            meta, body = store.parse(path.read_text(encoding="utf-8"))
             store.save(Topic(name=path.stem, path=dest, meta=_convert_meta(meta), body=body))
             path.unlink()
         if not any(modules.iterdir()):
@@ -78,7 +78,7 @@ def migrate(paths: Paths) -> dict:
     inbox = data / "inbox"
     if inbox.is_dir():
         for path in sorted(inbox.glob("*.md")):
-            for line in path.read_text().splitlines():
+            for line in path.read_text(encoding="utf-8").splitlines():
                 match = V1_INBOX_ENTRY.match(line)
                 if not match:
                     continue
@@ -96,7 +96,7 @@ def migrate(paths: Paths) -> dict:
 
     policy = {}
     if (data / "policy.yaml").exists():
-        clients = (yaml.safe_load((data / "policy.yaml").read_text()) or {}).get("clients", {})
+        clients = (yaml.safe_load((data / "policy.yaml").read_text(encoding="utf-8")) or {}).get("clients", {})
         policy = {client: entry.get("modules", []) for client, entry in clients.items()}
 
     for item in ("inbox", "changelog"):

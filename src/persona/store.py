@@ -99,7 +99,7 @@ def load(data_dir: Path, name: str) -> Topic:
     path = topic_path(data_dir, name)
     if not path.exists():
         raise PersonaError(f"unknown topic {name!r}")
-    meta, body = parse(path.read_text())
+    meta, body = parse(path.read_text(encoding="utf-8"))
     return Topic(name=name, path=path, meta=meta, body=body)
 
 
@@ -117,7 +117,7 @@ def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
     """Write via temp file + rename so Syncthing never sees a half-written file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}{TMP_SUFFIX}")
-    tmp.write_text(text)
+    tmp.write_text(text, encoding="utf-8")
     if mode is not None:
         os.chmod(tmp, mode)
     os.replace(tmp, path)

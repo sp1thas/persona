@@ -50,7 +50,7 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
     def log(p: config.Paths, tool: str, **fields) -> None:
         p.state_dir.mkdir(parents=True, exist_ok=True)
         record = {"ts": datetime.now().isoformat(timespec="seconds"), "mode": mode, "tool": tool, **fields}
-        with (p.state_dir / "access.jsonl").open("a") as fh:
+        with (p.state_dir / "access.jsonl").open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record) + "\n")
 
     @mcp.tool()
