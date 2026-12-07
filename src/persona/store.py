@@ -13,10 +13,14 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from filelock import FileLock, Timeout
 
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
 CORE = "core"
@@ -126,13 +130,31 @@ def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
     private file is never readable by others, not even briefly.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}{TMP_SUFFIX}")
-    tmp.unlink(missing_ok=True)  # a leftover temp file could have looser permissions
+    # Unique per call, so concurrent writers (or a crashed earlier one) never collide.
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}{TMP_SUFFIX}")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     fd = os.open(tmp, flags, 0o666 if mode is None else mode)  # no mode: the umask decides, as before
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+@contextmanager
+def write_lock(state_dir: Path, timeout: float = 30.0) -> Iterator[None]:
+    """Serialise read-modify-write cycles across processes (several AI apps can run at once).
+
+    The lock file lives in the per-device state dir, which is never synced.
+    """
+    ensure_private_dir(state_dir)
+    try:
+        with FileLock(state_dir / "write.lock", timeout=timeout):
+            yield
+    except Timeout:
+        raise PersonaError("another persona write is in progress; try again in a moment") from None
 
 
 def save(topic: Topic) -> None:

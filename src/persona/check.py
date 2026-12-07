@@ -24,6 +24,13 @@ def conflicts(paths: Paths) -> list[Path]:
 
 
 def check(paths: Paths, *, fix: bool = False) -> dict:
+    if not fix:
+        return _check(paths, fix=False)
+    with store.write_lock(paths.state_dir):  # --fix rewrites topic files
+        return _check(paths, fix=True)
+
+
+def _check(paths: Paths, *, fix: bool) -> dict:
     problems: list[str] = []  # must be fixed: real names in files, broken files, unknown tokens
     notes: list[str] = []     # worth a look
     fixed: list[str] = []

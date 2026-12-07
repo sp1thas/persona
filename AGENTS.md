@@ -23,7 +23,7 @@ copied or committed here.
 - Issues are self-contained: the context, scope, acceptance criteria and milestone go directly in the issue body. Never link or mention `ROADMAP.md` in an issue or PR.
 - Every issue is delivered as a pull request: one issue, one branch, one PR whose description says `Closes #<issue>`. No direct pushes to `main`; the issue closes when the PR merges. Keep PRs small and scoped to their issue; split anything larger into more issues first.
 - A PR is ready when it has tests, updated docs, a CHANGELOG entry once one exists, and passing CI. Mention in the description which roadmap milestone it belongs to.
-- Open a PR only when the owner asks; never merge one yourself.
+- Open a PR for each issue you work on. Merge only after the owner approves it and CI is green; never merge on your own initiative.
 - If a roadmap item conflicts with a rule below (the roadmap adds tools and commands beyond "four MCP tools, five CLI commands"), ask the owner, then change the rule in the same change.
 - Seeding issues from `ROADMAP.md` is done by a script kept outside this repo; it skips existing issues, so re-running is safe.
 
@@ -37,7 +37,8 @@ copied or committed here.
 
 - Keep it small: four MCP tools, five CLI commands. Prefer improving these over adding new ones.
 - Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`
-  and `migrate`), so tokenizing always happens. The vault is written only by `Vault.save`.
+  and `migrate`), so tokenizing always happens. Read-modify-write cycles run inside
+  `store.write_lock` so concurrent apps cannot lose updates. The vault is written only by `Vault.save`.
 - MCP tools never return vault values; `write_for_real` returns a location.
 - Log every MCP tool call to `access.jsonl`.
 - Re-read config per call; don't cache paths or files in the server.
