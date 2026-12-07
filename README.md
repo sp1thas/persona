@@ -107,3 +107,7 @@ just inspect --work
 
 The second command opens the MCP Inspector (needs Node). See [AGENTS.md](AGENTS.md) for
 conventions.
+
+## Licence
+
+[MIT](LICENSE).
