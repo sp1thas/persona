@@ -115,7 +115,7 @@ def main_with(overrides: dict | None = None, *, work: bool = False) -> None:
         config.resolve(**(overrides or {}))  # fail fast with a readable error
     except config.ConfigError as exc:
         print(f"persona-mcp: {exc}", file=sys.stderr)  # apps show this in their MCP log
-        raise SystemExit(1)
+        raise SystemExit(1) from None
     build(work=work, overrides=overrides).run()
 
 

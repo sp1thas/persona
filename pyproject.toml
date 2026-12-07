@@ -37,10 +37,29 @@ persona = "persona.cli:main"
 persona-mcp = "persona.server:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=8",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/persona"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # long lines tolerated; formatting is not enforced yet
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+warn_unused_ignores = true
+warn_redundant_casts = true

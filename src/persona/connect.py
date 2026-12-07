@@ -76,10 +76,13 @@ def connect(app: str, *, work: bool = False, dry_run: bool = False) -> str:
         raise ValueError(f"unknown app {app!r}; choose one of {', '.join(APPS)}")
     if app == "claude-code":
         message = _claude_code(work, dry_run)
-    elif app == "codex":
-        message = _codex_config(APPS[app], work, dry_run)
     else:
-        message = _json_config(APPS[app], work, dry_run)
+        target = APPS[app]
+        assert target is not None  # only claude-code has no config file
+        if app == "codex":
+            message = _codex_config(target, work, dry_run)
+        else:
+            message = _json_config(target, work, dry_run)
     mode = "work mode (private topics hidden)" if work else "personal mode (all topics)"
     restart = "" if app == "claude-code" else f" Restart {app} to load it."
     return f"{message}\npersona is connected to {app} in {mode}.{restart}"

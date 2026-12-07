@@ -30,9 +30,10 @@ def check(paths: Paths, *, fix: bool = False) -> dict:
     vault = Vault(paths.vault_file)
     if not vault.configured:
         notes.append("No vault folder configured: names can't be tokenized or filled in.")
-    elif paths.vault_file.exists():
-        if _mode(paths.vault_file) & 0o077:
-            problems.append(f"{paths.vault_file} can be read by other users: run chmod 600 on it.")
+    elif (vault_file := paths.vault_file) is not None and vault_file.exists():
+        assert paths.vault_dir is not None  # vault_file exists only when vault_dir is set
+        if _mode(vault_file) & 0o077:
+            problems.append(f"{vault_file} can be read by other users: run chmod 600 on it.")
         if _mode(paths.vault_dir) & 0o077:
             problems.append(f"{paths.vault_dir} can be opened by other users: run chmod 700 on it.")
 

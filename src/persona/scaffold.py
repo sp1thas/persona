@@ -45,6 +45,7 @@ def init(paths: Paths, topics: list[str] | None = None) -> list[str]:
     if paths.vault_dir:
         paths.vault_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(paths.vault_dir, 0o700)
+        assert paths.vault_file is not None  # vault_dir is set
         _write_new(paths.vault_file, "# persona vault: TOKEN -> real value. Plaintext; never commit.\n{}\n", created, 0o600)
         _write_new(paths.vault_dir / ".stignore", (TEMPLATES / "stignore").read_text(), created)
         _write_new(paths.vault_dir / NO_INDEX, "", created)
