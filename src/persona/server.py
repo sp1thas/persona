@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime
 
 from mcp.server.mcpserver import MCPServer
 
-from persona import api, config
+from persona import api, config, store
 from persona.store import PersonaError
 
 INSTRUCTIONS = """\
@@ -48,9 +49,10 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         return config.resolve(**overrides)
 
     def log(p: config.Paths, tool: str, **fields) -> None:
-        p.state_dir.mkdir(parents=True, exist_ok=True)
+        store.ensure_private_dir(p.state_dir)
         record = {"ts": datetime.now().isoformat(timespec="seconds"), "mode": mode, "tool": tool, **fields}
-        with (p.state_dir / "access.jsonl").open("a", encoding="utf-8") as fh:
+        fd = os.open(p.state_dir / "access.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(record) + "\n")
 
     @mcp.tool()

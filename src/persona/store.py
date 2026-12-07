@@ -113,13 +113,25 @@ def new_topic(data_dir: Path, name: str, private: bool) -> Topic:
     return Topic(name=name, path=topic_path(data_dir, name), meta=meta, body=f"# {title}\n")
 
 
+def ensure_private_dir(path: Path) -> None:
+    """Create a directory that only the owner can open (0o700), tightening it if it exists."""
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(path, 0o700)  # mkdir's mode is masked by the umask and ignored for existing dirs
+
+
 def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
-    """Write via temp file + rename so Syncthing never sees a half-written file."""
+    """Write via temp file + rename so Syncthing never sees a half-written file.
+
+    The temp file is created with its final mode (no write-then-chmod window), so a
+    private file is never readable by others, not even briefly.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}{TMP_SUFFIX}")
-    tmp.write_text(text, encoding="utf-8")
-    if mode is not None:
-        os.chmod(tmp, mode)
+    tmp.unlink(missing_ok=True)  # a leftover temp file could have looser permissions
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    fd = os.open(tmp, flags, 0o666 if mode is None else mode)  # no mode: the umask decides, as before
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(text)
     os.replace(tmp, path)
 
 

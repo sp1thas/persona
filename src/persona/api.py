@@ -142,6 +142,8 @@ def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "
         location = _clipboard(filled)
     elif to == "file":
         stem = re.sub(r"[^A-Za-z0-9._-]", "-", name)[:80].strip(".-") or datetime.now().strftime("%Y%m%d-%H%M%S")
+        store.ensure_private_dir(paths.state_dir)
+        store.ensure_private_dir(paths.state_dir / "outbox")
         path = paths.state_dir / "outbox" / (stem if "." in stem else f"{stem}.txt")
         store.atomic_write(path, filled, mode=0o600)
         location = str(path)

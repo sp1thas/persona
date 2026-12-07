@@ -16,6 +16,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from persona.store import atomic_write
+
 ENV_CONFIG = "PERSONA_CONFIG"
 ENV_DATA = "PERSONA_DATA_DIR"
 ENV_VAULT = "PERSONA_VAULT_DIR"
@@ -173,8 +175,7 @@ def write_config(
     for key, value in (("data_dir", data_dir), ("vault_dir", vault_dir), ("state_dir", state_dir)):
         if value is not None:
             cfg[key] = str(value)
-    path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# persona config (per device). See docs/setup.md."]
     lines += [f"{key} = {_toml_str(cfg[key])}" for key in ("data_dir", "vault_dir", "state_dir") if key in cfg]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    atomic_write(path, "\n".join(lines) + "\n", mode=0o600)
     return cfg

@@ -27,6 +27,11 @@ facts, even without names.
 - **The vault is plaintext.** Anyone or anything with access to your user account on a
   device that syncs it can read it. Disk encryption, `600` permissions and syncing it to
   fewer devices reduce the exposure; they don't remove it.
+- **Windows file permissions.** On macOS and Linux persona creates the vault, outbox, access
+  log and config file owner-only (`600`) and their folders `700`, with no moment where they
+  are more open (files are created with their final mode, not changed afterwards). Windows
+  has no such permission bits, so persona cannot restrict those files there; they inherit
+  the permissions of the folder they live in. Keep them under your user profile.
 - **Apps with shell or file access** can read any file you can, including the vault.
   The instructions tell them not to; Claude Code's `permissions.deny` can block its Read
   tool (see setup). Shell commands are not blocked.
