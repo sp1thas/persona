@@ -27,7 +27,8 @@ def test_resolve_reads_a_pre_rename_config(monkeypatch, tmp_path):
     for sub in ("data", "vault"):
         (tmp_path / sub).mkdir()
     legacy = tmp_path / "persona.toml"
-    legacy.write_text(f'data_dir = "{tmp_path / "data"}"\nvault_dir = "{tmp_path / "vault"}"\n', encoding="utf-8")
+    data, vault = config._toml_str(tmp_path / "data"), config._toml_str(tmp_path / "vault")  # escapes Windows paths
+    legacy.write_text(f"data_dir = {data}\nvault_dir = {vault}\n", encoding="utf-8")
     monkeypatch.delenv(config.ENV_CONFIG, raising=False)
     monkeypatch.setattr(config, "DEFAULT_CONFIG", tmp_path / "missing.toml")
     monkeypatch.setattr(config, "LEGACY_CONFIG", legacy)
