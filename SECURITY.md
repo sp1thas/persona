@@ -18,7 +18,7 @@ The project is pre-beta. Only the latest commit on `main` is supported until the
 
 ## Scope and known limitations
 
-persona runs locally over stdio and has no network surface. Its job is to keep real names out of what AI apps see, so reports in these areas are especially welcome:
+Veilkeep runs locally over stdio and has no network surface. Its job is to keep real names out of what AI apps see, so reports in these areas are especially welcome:
 
 - files created with permissions that are too open (vault, outbox, state, config)
 - ways for a tool call to read or leak vault values, including in work mode

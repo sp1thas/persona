@@ -16,16 +16,33 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-ENV_CONFIG = "PERSONA_CONFIG"
-ENV_DATA = "PERSONA_DATA_DIR"
-ENV_VAULT = "PERSONA_VAULT_DIR"
-ENV_STATE = "PERSONA_STATE_DIR"
-ENV_DEVICE = "PERSONA_DEVICE"
+ENV_CONFIG = "VEILKEEP_CONFIG"
+ENV_DATA = "VEILKEEP_DATA_DIR"
+ENV_VAULT = "VEILKEEP_VAULT_DIR"
+ENV_STATE = "VEILKEEP_STATE_DIR"
+ENV_DEVICE = "VEILKEEP_DEVICE"
 
-DEFAULT_CONFIG = Path("~/.config/persona/config.toml")
-DEFAULT_STATE = Path("~/.local/state/persona")
+DEFAULT_CONFIG = Path("~/.config/veilkeep/config.toml")
+DEFAULT_STATE = Path("~/.local/state/veilkeep")
 
-# src/persona/config.py -> repo root (only meaningful for editable installs)
+# The project was called "persona" before it became Veilkeep. Existing installs keep working:
+# the old PERSONA_* variables and the old default folders are still honoured (deprecated).
+LEGACY_CONFIG = Path("~/.config/persona/config.toml")
+LEGACY_STATE = Path("~/.local/state/persona")
+
+
+def _env(name: str) -> str | None:
+    """Value of VEILKEEP_X, falling back to the deprecated PERSONA_X."""
+    return os.environ.get(name) or os.environ.get("PERSONA_" + name.removeprefix("VEILKEEP_"))
+
+
+def _default(new: Path, legacy: Path) -> Path:
+    """The new default folder, unless only the old one exists (an install from before the rename)."""
+    if not new.expanduser().exists() and legacy.expanduser().exists():
+        return legacy
+    return new
+
+# src/veilkeep/config.py -> repo root (only meaningful for editable installs)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -57,7 +74,7 @@ class Paths:
 
 def hostname() -> str:
     """Device name used for per-device inbox and changelog files."""
-    name = os.environ.get(ENV_DEVICE, "")
+    name = _env(ENV_DEVICE) or ""
     if not name and sys.platform == "darwin":
         try:
             name = subprocess.run(
@@ -79,7 +96,7 @@ def _expand(value: str | os.PathLike | None) -> Path | None:
 
 
 def config_path(explicit: str | os.PathLike | None = None) -> Path:
-    path = _expand(explicit or os.environ.get(ENV_CONFIG) or DEFAULT_CONFIG)
+    path = _expand(explicit or _env(ENV_CONFIG) or _default(DEFAULT_CONFIG, LEGACY_CONFIG))
     assert path is not None  # DEFAULT_CONFIG is never empty
     return path
 
@@ -103,17 +120,17 @@ def resolve(
     cfg = read_config(cfg_path)
 
     def pick(arg, env, key):
-        return _expand(arg or os.environ.get(env) or cfg.get(key))
+        return _expand(arg or _env(env) or cfg.get(key))
 
     data = pick(data_dir, ENV_DATA, "data_dir")
     vault = pick(vault_dir, ENV_VAULT, "vault_dir")
-    state = pick(state_dir, ENV_STATE, "state_dir") or _expand(DEFAULT_STATE)
+    state = pick(state_dir, ENV_STATE, "state_dir") or _expand(_default(DEFAULT_STATE, LEGACY_STATE))
 
     assert state is not None  # DEFAULT_STATE is never empty
     if data is None:
         raise ConfigError(
             f"No data dir configured. Pass --data-dir, set {ENV_DATA}, "
-            f"or run `persona config set --data-dir PATH` (writes {cfg_path})."
+            f"or run `veilkeep config set --data-dir PATH` (writes {cfg_path})."
         )
 
     paths = Paths(data_dir=data, vault_dir=vault, state_dir=state, config_file=cfg_path)
@@ -138,9 +155,9 @@ def _is_within(child: Path, parent: Path) -> bool:
 
 def check_location(name: str, path: Path, *, require_existing: bool = True) -> None:
     if require_existing and not path.is_dir():
-        raise ConfigError(f"{name} does not exist: {path} (run `persona init`)")
+        raise ConfigError(f"{name} does not exist: {path} (run `veilkeep init`)")
     if _is_within(path, REPO_ROOT) and (REPO_ROOT / "pyproject.toml").exists():
-        raise ConfigError(f"{name} must live outside the persona code repo: {path}")
+        raise ConfigError(f"{name} must live outside the Veilkeep code repo: {path}")
     repo = git_root(path)
     if repo is not None:
         raise ConfigError(f"{name} is inside a git repository ({repo}); personal data must not be: {path}")
@@ -174,7 +191,7 @@ def write_config(
         if value is not None:
             cfg[key] = str(value)
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = ["# persona config (per device). See docs/setup.md."]
+    lines = ["# veilkeep config (per device). See docs/setup.md."]
     lines += [f"{key} = {_toml_str(cfg[key])}" for key in ("data_dir", "vault_dir", "state_dir") if key in cfg]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return cfg

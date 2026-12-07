@@ -1,6 +1,6 @@
 import pytest
 
-from persona import config
+from veilkeep import config
 
 
 def test_no_data_dir_is_an_error():

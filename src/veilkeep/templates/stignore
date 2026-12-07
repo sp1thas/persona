@@ -1,0 +1,6 @@
+// veilkeep: never sync temp files or OS junk
+(?d).DS_Store
+*.veilkeep-tmp
+.*.veilkeep-tmp
+*.persona-tmp
+.*.persona-tmp

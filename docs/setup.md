@@ -3,10 +3,10 @@
 ## 1. Install
 
 ```bash
-cd persona && just setup
+cd veilkeep && just setup
 ```
 
-This installs `persona` and `persona-mcp` on your PATH (usually `~/.local/bin`) in
+This installs `veilkeep` and `veilkeep-mcp` on your PATH (usually `~/.local/bin`) in
 editable mode, so pulling new code takes effect immediately. It also turns on a git hook
 that blocks commits containing real names from your vault.
 
@@ -20,10 +20,10 @@ Two folders, both **outside any git repository** and not inside each other:
 | vault | `tokens.yaml`: the real values behind placeholders, **in plaintext** |
 
 ```bash
-persona init --data-dir ~/sync/persona/data --vault-dir ~/sync/persona/vault
+veilkeep init --data-dir ~/sync/veilkeep/data --vault-dir ~/sync/veilkeep/vault
 ```
 
-This saves the paths to `~/.config/persona/config.toml` and creates the files: `core.md`,
+This saves the paths to `~/.config/veilkeep/config.toml` and creates the files: `core.md`,
 one file per topic template, and an empty vault readable only by you. It never overwrites
 anything. `--topics finance,family` limits which templates are created.
 
@@ -32,7 +32,7 @@ anything. `--topics finance,family` limits which templates are created.
 Share the folders in Syncthing. Two ways:
 - **Recommended:** `data` and `vault` as two Syncthing folders, so the vault can go to
   fewer devices.
-- **Simpler:** the parent folder (`~/sync/persona`) as one Syncthing folder.
+- **Simpler:** the parent folder (`~/sync/veilkeep`) as one Syncthing folder.
 
 Also:
 - Add NAS or server devices as **untrusted (encrypted)** so they only store ciphertext.
@@ -44,24 +44,24 @@ Also:
 ## 3. Connect apps
 
 ```bash
-persona connect claude-code
+veilkeep connect claude-code
 ```
 
 ```bash
-persona connect claude-desktop
+veilkeep connect claude-desktop
 ```
 
 ```bash
-persona connect cursor --work
+veilkeep connect cursor --work
 ```
 
 ```bash
-persona connect codex --work
+veilkeep connect codex --work
 ```
 
 | App | What `connect` changes |
 |---|---|
-| `claude-code` | Runs `claude mcp add persona -s user …` |
+| `claude-code` | Runs `claude mcp add veilkeep -s user …` |
 | `claude-desktop` | `~/Library/Application Support/Claude/claude_desktop_config.json` (backup: `.bak`) |
 | `cursor` | `~/.cursor/mcp.json` (backup: `.bak`) |
 | `codex` | `~/.codex/config.toml` (backup: `.bak`) |
@@ -73,9 +73,9 @@ Restart Claude Desktop or Cursor afterwards. Apps receive the usage rules from t
 itself, so there are no instruction files to install.
 
 **Any other MCP app:** register a stdio server with the command from
-`command -v persona-mcp`, plus the argument `--work` if it's a work tool.
+`command -v veilkeep-mcp`, plus the argument `--work` if it's a work tool.
 
-**claude.ai in the browser or on mobile** can't start local servers, so persona doesn't
+**claude.ai in the browser or on mobile** can't start local servers, so Veilkeep doesn't
 work there.
 
 ## 4. Fill it in
@@ -115,24 +115,24 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 `~/.claude/settings.json`, using your vault path:
 
 ```json
-{ "permissions": { "deny": ["Read(~/sync/persona/vault/**)"] } }
+{ "permissions": { "deny": ["Read(~/sync/veilkeep/vault/**)"] } }
 ```
 
 ## Another device
 
 1. Share the folders to it in Syncthing.
 2. Clone the repo and run `just setup`.
-3. Run `persona init --data-dir … --vault-dir …` with this device's paths.
-4. Run `persona connect` for each app.
+3. Run `veilkeep init --data-dir … --vault-dir …` with this device's paths.
+4. Run `veilkeep connect` for each app.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `No data dir configured` | Run `persona init --data-dir … --vault-dir …` |
+| `No data dir configured` | Run `veilkeep init --data-dir … --vault-dir …` |
 | `… is inside a git repository` | Move the folder out; personal data must never be committed |
-| An app doesn't show persona | Restart the app. Then check its MCP log: Claude Desktop writes `~/Library/Logs/Claude/mcp-server-persona.log` |
-| `--client is no longer supported` in an app's log | The app still has the old setup: run `persona connect <app>` again |
+| An app doesn't show Veilkeep | Restart the app. Then check its MCP log: Claude Desktop writes `~/Library/Logs/Claude/mcp-server-veilkeep.log` |
+| `--client is no longer supported` in an app's log | The app still has the old setup: run `veilkeep connect <app>` again |
 | A topic is "private and not available" | That app is in work mode. Remove `private: true` from the topic, or reconnect the app without `--work` |
 | `check` lists `sync-conflict` files | Syncthing saw the same file changed on two devices. Merge the copy into the original, then delete it |
-| Old-format files found | Run `persona migrate` |
+| Old-format files found | Run `veilkeep migrate` |
