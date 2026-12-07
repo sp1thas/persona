@@ -1,6 +1,6 @@
 """The four operations agents use. The MCP server and tests call these directly.
 
-`work=True` is the mode for work tools (`persona-mcp --work`): private topics are
+`work=True` is the mode for work tools (`veilkeep-mcp --work`): private topics are
 invisible and can't be written to.
 """
 
@@ -12,10 +12,10 @@ import shutil
 import subprocess
 from datetime import datetime
 
-from persona import store
-from persona.config import Paths
-from persona.store import CORE, PersonaError, Topic
-from persona.vault import Vault, token_name, tokens_in
+from veilkeep import store
+from veilkeep.config import Paths
+from veilkeep.store import CORE, Topic, VeilkeepError
+from veilkeep.vault import Vault, token_name, tokens_in
 
 CLIPBOARD_COMMANDS = (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"], ["clip"])
 
@@ -62,7 +62,7 @@ def _check_tokens(vault: Vault, text: str) -> None:
     unknown = tokens_in(text) - set(vault.values)
     if unknown and vault.configured:
         names = ", ".join("{{" + t + "}}" for t in sorted(unknown))
-        raise PersonaError(f"unknown names {names}: pass them in new_names with their real value")
+        raise VeilkeepError(f"unknown names {names}: pass them in new_names with their real value")
 
 
 def remember(
@@ -76,12 +76,12 @@ def remember(
 ) -> dict:
     """Save a fact. Known real names become tokens automatically; new ones go to the vault."""
     if not fact.strip():
-        raise PersonaError("empty fact")
+        raise VeilkeepError("empty fact")
     name = store.topic_name(topic or CORE)
     exists = name in store.topic_names(paths.data_dir)
     target = store.load(paths.data_dir, name) if exists else store.new_topic(paths.data_dir, name, private=not work)
     if not _visible(target, work):
-        raise PersonaError(f"topic {name!r} is private and can't be changed from this app")
+        raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
     vault = Vault(paths.vault_file)
     added = _store_names(vault, new_names)
@@ -109,7 +109,7 @@ def correct(
     name = store.topic_name(topic or CORE)
     target = store.load(paths.data_dir, name)
     if not _visible(target, work):
-        raise PersonaError(f"topic {name!r} is private and can't be changed from this app")
+        raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
     vault = Vault(paths.vault_file)
     added = _store_names(vault, new_names)
@@ -129,14 +129,14 @@ def _clipboard(text: str) -> str:
         if shutil.which(command[0]):
             subprocess.run(command, input=text.encode(), check=True)
             return "your clipboard"
-    raise PersonaError(f"no clipboard tool found on {platform.system()}; use to='file'")
+    raise VeilkeepError(f"no clipboard tool found on {platform.system()}; use to='file'")
 
 
 def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "") -> dict:
     """Fill tokens with real values locally. Returns where the result went, never the text."""
     vault = Vault(paths.vault_file)
     if not vault.configured:
-        raise PersonaError("no vault_dir configured, so names can't be filled in")
+        raise VeilkeepError("no vault_dir configured, so names can't be filled in")
     filled, used, unknown = vault.fill(text)
     if to == "clipboard":
         location = _clipboard(filled)
@@ -148,5 +148,5 @@ def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "
         store.atomic_write(path, filled, mode=0o600)
         location = str(path)
     else:
-        raise PersonaError("to must be 'clipboard' or 'file'")
+        raise VeilkeepError("to must be 'clipboard' or 'file'")
     return {"written_to": location, "filled": used, "unknown": unknown}

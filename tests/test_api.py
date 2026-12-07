@@ -2,9 +2,9 @@ import os
 
 import pytest
 
-from persona import api, store
-from persona.store import PersonaError
-from persona.vault import Vault
+from veilkeep import api, store
+from veilkeep.store import VeilkeepError
+from veilkeep.vault import Vault
 
 
 def facts(paths, topic):
@@ -46,12 +46,12 @@ def test_remember_with_new_names(paths):
 
 
 def test_remember_rejects_unknown_token(paths):
-    with pytest.raises(PersonaError, match="SISTER"):
+    with pytest.raises(VeilkeepError, match="SISTER"):
         api.remember(paths, "family", "{{SISTER}} likes jazz")
 
 
 def test_new_name_cannot_reuse_a_token(paths):
-    with pytest.raises(PersonaError, match="already stands for"):
+    with pytest.raises(VeilkeepError, match="already stands for"):
         api.remember(paths, "family", "x", new_names={"PARTNER": "Someone Else"})
 
 
@@ -62,14 +62,14 @@ def test_remember_creates_private_topic_in_personal_mode(paths):
 
 
 def test_work_mode_cannot_write_private_but_creates_public(paths):
-    with pytest.raises(PersonaError, match="private"):
+    with pytest.raises(VeilkeepError, match="private"):
         api.remember(paths, "finance", "x", work=True)
     api.remember(paths, "Side projects", "Building persona", work=True)
     assert not store.load(paths.data_dir, "side-projects").private
 
 
 def test_duplicate_is_reported(paths):
-    with pytest.raises(PersonaError, match="already saved"):
+    with pytest.raises(VeilkeepError, match="already saved"):
         api.remember(paths, "finance", "Rent ~€1,150/month", section="Fixed costs")
 
 
@@ -78,7 +78,7 @@ def test_correct_replaces_and_removes(paths):
     assert "Rent ~€1,200/month" in facts(paths, "finance")
     api.correct(paths, "family", "Robin Example works at a hospital")  # real name in old is fine
     assert not any("hospital" in f for f in facts(paths, "family"))
-    with pytest.raises(PersonaError, match="exactly"):
+    with pytest.raises(VeilkeepError, match="exactly"):
         api.correct(paths, "finance", "nope", "x")
 
 

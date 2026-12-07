@@ -4,21 +4,21 @@
 
 ```text
  app (Claude Code, Desktop, Cursor, …)
-   │  MCP over stdio: persona-mcp [--work]
+   │  MCP over stdio: veilkeep-mcp [--work]
    ▼
- persona-mcp ── read_persona · remember · correct · write_for_real
+ veilkeep-mcp ── read_persona · remember · correct · write_for_real
    │
    ├─ data/   core.md, topics/*.md       facts with {{PLACEHOLDERS}} only
    ├─ vault/  tokens.yaml                 {{PLACEHOLDER}} → real value
    └─ state/  access.jsonl, outbox/       per device, not synced
 ```
 
-The code lives in `src/persona/`:
+The code lives in `src/veilkeep/`:
 
 | File | Responsibility |
 |---|---|
 | `api.py` | The four operations: read, remember, correct, write_for_real |
-| `server.py` | `persona-mcp`: exposes the operations as MCP tools, logs every call |
+| `server.py` | `veilkeep-mcp`: exposes the operations as MCP tools, logs every call |
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
 | `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
 | `config.py` | Folder resolution and safety checks |
@@ -52,16 +52,16 @@ gets the location back.
 
 ## File formats
 
-### Config: `~/.config/persona/config.toml` (per device)
+### Config: `~/.config/veilkeep/config.toml` (per device)
 
 ```toml
-data_dir = "/Users/me/sync/persona/data"
-vault_dir = "/Users/me/sync/persona/vault"
-state_dir = "/Users/me/.local/state/persona"   # optional, this is the default
+data_dir = "/Users/me/sync/veilkeep/data"
+vault_dir = "/Users/me/sync/veilkeep/vault"
+state_dir = "/Users/me/.local/state/veilkeep"   # optional, this is the default
 ```
 
-Environment variables `PERSONA_DATA_DIR`, `PERSONA_VAULT_DIR`, `PERSONA_STATE_DIR` and
-`PERSONA_CONFIG` override it, and command-line flags override those. Apps usually don't
+Environment variables `VEILKEEP_DATA_DIR`, `VEILKEEP_VAULT_DIR`, `VEILKEEP_STATE_DIR` and
+`VEILKEEP_CONFIG` override it, and command-line flags override those. Apps usually don't
 pass your shell environment to MCP servers, so the config file is the reliable option.
 
 ### Topic file: `topics/<name>.md`
@@ -85,7 +85,7 @@ private: true
 
 - Front-matter is optional; `description` and `private` are the only keys used.
 - Facts are lines starting with `- `. Anything else (prose, comments) is kept as-is.
-- `## To review` holds facts that need sorting; `persona check` counts them.
+- `## To review` holds facts that need sorting; `veilkeep check` counts them.
 - `core.md` is the same format, has no front-matter, and is never private.
 
 ### Vault: `vault/tokens.yaml`

@@ -1,4 +1,4 @@
-"""`persona init`: create the data and vault folders. Idempotent: never overwrites."""
+"""`veilkeep init`: create the data and vault folders. Idempotent: never overwrites."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import os
 from importlib import resources
 from pathlib import Path
 
-from persona import store
-from persona.config import Paths
+from veilkeep import store
+from veilkeep.config import Paths
 
-TEMPLATES = resources.files("persona") / "templates"
+TEMPLATES = resources.files("veilkeep") / "templates"
 NO_INDEX = ".metadata_never_index"  # keeps macOS Spotlight out
 
 
@@ -31,7 +31,7 @@ def init(paths: Paths, topics: list[str] | None = None) -> list[str]:
     wanted = topic_templates() if topics is None else topics
     unknown = sorted(set(wanted) - set(topic_templates()))
     if unknown:
-        raise store.PersonaError(f"no template for {', '.join(unknown)}; available: {', '.join(topic_templates())}")
+        raise store.VeilkeepError(f"no template for {', '.join(unknown)}; available: {', '.join(topic_templates())}")
 
     (data / "topics").mkdir(parents=True, exist_ok=True)
     _write_new(data / "core.md", (TEMPLATES / "core.md").read_text(encoding="utf-8"), created)
@@ -46,7 +46,7 @@ def init(paths: Paths, topics: list[str] | None = None) -> list[str]:
         paths.vault_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(paths.vault_dir, 0o700)
         assert paths.vault_file is not None  # vault_dir is set
-        _write_new(paths.vault_file, "# persona vault: TOKEN -> real value. Plaintext; never commit.\n{}\n", created, 0o600)
+        _write_new(paths.vault_file, "# veilkeep vault: TOKEN -> real value. Plaintext; never commit.\n{}\n", created, 0o600)
         _write_new(paths.vault_dir / ".stignore", (TEMPLATES / "stignore").read_text(encoding="utf-8"), created)
         _write_new(paths.vault_dir / NO_INDEX, "", created)
 

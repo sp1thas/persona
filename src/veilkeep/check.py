@@ -1,4 +1,4 @@
-"""`persona check`: is the data safe and tidy? `--fix` tokenizes real names typed by hand."""
+"""`veilkeep check`: is the data safe and tidy? `--fix` tokenizes real names typed by hand."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import os
 import stat
 from pathlib import Path
 
-from persona import store
-from persona.config import Paths
-from persona.store import PersonaError
-from persona.vault import Vault, tokens_in
+from veilkeep import store
+from veilkeep.config import Paths
+from veilkeep.store import VeilkeepError
+from veilkeep.vault import Vault, tokens_in
 
 V1_LEFTOVERS = ("modules", "inbox", "changelog", "policy.yaml")
 
@@ -44,7 +44,7 @@ def check(paths: Paths, *, fix: bool = False) -> dict:
     for name in store.topic_names(paths.data_dir):
         try:
             topic = store.load(paths.data_dir, name)
-        except (PersonaError, ValueError) as exc:
+        except (VeilkeepError, ValueError) as exc:
             problems.append(f"{name}: can't read the front-matter ({exc}).")
             continue
         leaked = vault.leaks(topic.body)
@@ -53,7 +53,7 @@ def check(paths: Paths, *, fix: bool = False) -> dict:
             store.save(topic)
             fixed.append(f"{name}: replaced real names with {', '.join('{{' + t + '}}' for t in leaked)}")
         elif leaked:
-            problems.append(f"{name}: contains real names for {', '.join(leaked)} (run `persona check --fix`).")
+            problems.append(f"{name}: contains real names for {', '.join(leaked)} (run `veilkeep check --fix`).")
         unknown = tokens_in(topic.body) - set(vault.values)
         if unknown and vault.configured:
             problems.append(f"{name}: tokens missing from the vault: {', '.join(sorted(unknown))}.")
@@ -68,7 +68,7 @@ def check(paths: Paths, *, fix: bool = False) -> dict:
 
     leftovers = [item for item in V1_LEFTOVERS if (paths.data_dir / item).exists()]
     if leftovers:
-        notes.append(f"Old-format files found ({', '.join(leftovers)}): run `persona migrate`.")
+        notes.append(f"Old-format files found ({', '.join(leftovers)}): run `veilkeep migrate`.")
 
     return {"ok": not problems, "problems": problems, "notes": notes, "fixed": fixed}
 

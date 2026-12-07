@@ -1,4 +1,6 @@
-# persona
+# Veilkeep
+
+_Formerly "persona"._ The old `persona` commands and `PERSONA_*` variables still work for now; see the changelog.
 
 One personal context for all your AI apps (Claude Code, Claude Desktop, Cursor, Codex,
 and whatever comes next), kept as plain markdown in a folder you own, with real names
@@ -16,7 +18,7 @@ replaced by placeholders like `{{PARTNER}}`.
 
 ```text
   Claude Code ────┐                    ┌─ data/   core.md, topics/*.md          (synced)
-  Claude Desktop ─┼── persona-mcp ─────┤
+  Claude Desktop ─┼── veilkeep-mcp ─────┤
   Cursor --work ──┘   (4 tools)        └─ vault/  tokens.yaml: {{X}} → real value (synced, plaintext)
 ```
 
@@ -25,25 +27,25 @@ replaced by placeholders like `{{PARTNER}}`.
 Prerequisites: [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
 
 ```bash
-cd persona && just setup
+cd veilkeep && just setup
 ```
 
 ```bash
-persona init --data-dir ~/sync/persona/data --vault-dir ~/sync/persona/vault
+veilkeep init --data-dir ~/sync/veilkeep/data --vault-dir ~/sync/veilkeep/vault
 ```
 
 Then connect your apps. Each command does the whole registration:
 
 ```bash
-persona connect claude-code
+veilkeep connect claude-code
 ```
 
 ```bash
-persona connect claude-desktop
+veilkeep connect claude-desktop
 ```
 
 ```bash
-persona connect cursor --work
+veilkeep connect cursor --work
 ```
 
 `--work` hides private topics from that app. Restart Claude Desktop or Cursor after
@@ -64,21 +66,21 @@ Review or tidy anything by opening the folder in any editor (Obsidian works well
 and then, run:
 
 ```bash
-persona check
+veilkeep check
 ```
 
-It reports real names typed by hand (`persona check --fix` replaces them),
+It reports real names typed by hand (`veilkeep check --fix` replaces them),
 Syncthing conflicts, and facts waiting in "To review" sections.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `persona init [--data-dir …] [--vault-dir …] [--topics a,b]` | Save folder paths and create missing files. Safe to re-run |
-| `persona connect <app> [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor` or `codex` |
-| `persona check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
-| `persona serve [--work]` | Run the MCP server (`persona-mcp` does the same) |
-| `persona migrate` | Convert data from the first persona format (backup kept) |
+| `veilkeep init [--data-dir …] [--vault-dir …] [--topics a,b]` | Save folder paths and create missing files. Safe to re-run |
+| `veilkeep connect <app> [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor` or `codex` |
+| `veilkeep check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
+| `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
+| `veilkeep migrate` | Convert data from the first format (backup kept) |
 
 ## The four tools apps get
 

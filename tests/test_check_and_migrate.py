@@ -3,8 +3,8 @@ import os
 
 import pytest
 
-from persona import check, config, connect, migrate, scaffold, store
-from persona.vault import Vault, tokens_in
+from veilkeep import check, config, connect, migrate, scaffold, store
+from veilkeep.vault import Vault, tokens_in
 
 V1_MODULE = """---
 module: finance
@@ -101,18 +101,18 @@ def test_migrate_v1_layout(paths):
 def test_connect_json_and_codex(tmp_path, monkeypatch):
     desktop, codex = tmp_path / "desktop.json", tmp_path / "config.toml"
     desktop.write_text(json.dumps({"mcpServers": {"other": {"command": "x"}}}), encoding="utf-8")
-    codex.write_text('model = "o4"\n\n[mcp_servers.persona]\ncommand = "old"\nargs = ["--client", "codex"]\n\n[other]\nk = 1\n', encoding="utf-8")
+    codex.write_text('model = "o4"\n\n[mcp_servers.persona]\ncommand = "/bin/persona-mcp"\nargs = ["--client", "codex"]\n\n[other]\nk = 1\n', encoding="utf-8")
     monkeypatch.setitem(connect.APPS, "claude-desktop", desktop)
     monkeypatch.setitem(connect.APPS, "codex", codex)
 
     connect.connect("claude-desktop", work=True)
     config_ = json.loads(desktop.read_text(encoding="utf-8"))
     assert config_["mcpServers"]["other"] == {"command": "x"}
-    assert config_["mcpServers"]["persona"]["args"] == ["--work"]
+    assert config_["mcpServers"]["veilkeep"]["args"] == ["--work"]
     assert (tmp_path / "desktop.json.bak").exists()
 
     connect.connect("codex")
     text = codex.read_text(encoding="utf-8")
-    assert text.count("[mcp_servers.persona]") == 1 and "--client" not in text and "[other]" in text
+    assert text.count("[mcp_servers.veilkeep]") == 1 and "[mcp_servers.persona]" not in text and "--client" not in text and "[other]" in text
 
     assert "Would run: claude mcp add" in connect.connect("claude-code", dry_run=True)

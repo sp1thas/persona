@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from persona import config
+from veilkeep import config
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -12,8 +12,9 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch, tmp_path):
     """Never touch the real config, data or state of the machine running the tests."""
-    for var in (config.ENV_DATA, config.ENV_VAULT, config.ENV_STATE):
+    for var in (config.ENV_DATA, config.ENV_VAULT, config.ENV_STATE, config.ENV_DEVICE):
         monkeypatch.delenv(var, raising=False)
+        monkeypatch.delenv("PERSONA_" + var.removeprefix("VEILKEEP_"), raising=False)
     monkeypatch.setenv(config.ENV_CONFIG, str(tmp_path / "config.toml"))
 
 

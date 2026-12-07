@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `persona check` no longer reports false "readable by other users" problems on Windows.
 
 ### Changed
+- Renamed the project from persona to **Veilkeep**: Python package `veilkeep`, commands `veilkeep` and `veilkeep-mcp`, environment variables `VEILKEEP_*`, default folders `~/.config/veilkeep` and `~/.local/state/veilkeep`, and the MCP server name `veilkeep`. The MCP tool names (`read_persona`, `remember`, `correct`, `write_for_real`) are unchanged.
+- Existing installs keep working for one release: the `persona` and `persona-mcp` commands (with a deprecation note), the `PERSONA_*` variables and the old default folders are still honoured, and `veilkeep connect <app>` replaces the old `persona` registration. They will be removed in a later release.
 - Narrowed optional paths and chained `SystemExit` errors so mypy and ruff pass (no behaviour change).
 
 ## [0.1.0]
