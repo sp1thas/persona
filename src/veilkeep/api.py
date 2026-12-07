@@ -75,25 +75,26 @@ def remember(
     work: bool = False,
 ) -> dict:
     """Save a fact. Known real names become tokens automatically; new ones go to the vault."""
-    if not fact.strip():
-        raise VeilkeepError("empty fact")
-    name = store.topic_name(topic or CORE)
-    exists = name in store.topic_names(paths.data_dir)
-    target = store.load(paths.data_dir, name) if exists else store.new_topic(paths.data_dir, name, private=not work)
-    if not _visible(target, work):
-        raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
+    with store.write_lock(paths.state_dir):
+        if not fact.strip():
+            raise VeilkeepError("empty fact")
+        name = store.topic_name(topic or CORE)
+        exists = name in store.topic_names(paths.data_dir)
+        target = store.load(paths.data_dir, name) if exists else store.new_topic(paths.data_dir, name, private=not work)
+        if not _visible(target, work):
+            raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
-    vault = Vault(paths.vault_file)
-    added = _store_names(vault, new_names)
-    text, _ = vault.tokenize(" ".join(fact.split()))
-    _check_tokens(vault, text)
+        vault = Vault(paths.vault_file)
+        added = _store_names(vault, new_names)
+        text, _ = vault.tokenize(" ".join(fact.split()))
+        _check_tokens(vault, text)
 
-    target.body = store.add_fact(target.body, section.strip() or store.DEFAULT_SECTION, text)
-    if added:
-        vault.save()
-    store.save(target)
-    return {"topic": name, "section": section.strip() or store.DEFAULT_SECTION, "saved": text,
-            "new_names": added, "new_topic": not exists}
+        target.body = store.add_fact(target.body, section.strip() or store.DEFAULT_SECTION, text)
+        if added:
+            vault.save()
+        store.save(target)
+        return {"topic": name, "section": section.strip() or store.DEFAULT_SECTION, "saved": text,
+                "new_names": added, "new_topic": not exists}
 
 
 def correct(
@@ -106,22 +107,23 @@ def correct(
     work: bool = False,
 ) -> dict:
     """Replace a saved fact, or remove it when `new` is empty."""
-    name = store.topic_name(topic or CORE)
-    target = store.load(paths.data_dir, name)
-    if not _visible(target, work):
-        raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
+    with store.write_lock(paths.state_dir):
+        name = store.topic_name(topic or CORE)
+        target = store.load(paths.data_dir, name)
+        if not _visible(target, work):
+            raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
-    vault = Vault(paths.vault_file)
-    added = _store_names(vault, new_names)
-    old_text, _ = vault.tokenize(" ".join(old.split()))
-    new_text, _ = vault.tokenize(" ".join(new.split()))
-    _check_tokens(vault, new_text)
+        vault = Vault(paths.vault_file)
+        added = _store_names(vault, new_names)
+        old_text, _ = vault.tokenize(" ".join(old.split()))
+        new_text, _ = vault.tokenize(" ".join(new.split()))
+        _check_tokens(vault, new_text)
 
-    target.body = store.replace_fact(target.body, old_text, new_text)
-    if added:
-        vault.save()
-    store.save(target)
-    return {"topic": name, "old": old_text, "new": new_text or None, "new_names": added}
+        target.body = store.replace_fact(target.body, old_text, new_text)
+        if added:
+            vault.save()
+        store.save(target)
+        return {"topic": name, "old": old_text, "new": new_text or None, "new_names": added}
 
 
 def _clipboard(text: str) -> str:
