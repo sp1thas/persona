@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from persona import api, store
@@ -37,9 +39,10 @@ def test_remember_with_new_names(paths):
     assert sorted(result["new_names"]) == ["CITY_SISTER", "SISTER"]
     vault = Vault(paths.vault_file)
     assert vault.values["SISTER"] == "Maria"
-    assert (paths.vault_file.stat().st_mode & 0o777) == 0o600
+    if os.name == "posix":  # Windows has no POSIX permission bits
+        assert (paths.vault_file.stat().st_mode & 0o777) == 0o600
     # The long-form entry survived the rewrite.
-    assert "note: day-to-day bank" in paths.vault_file.read_text()
+    assert "note: day-to-day bank" in paths.vault_file.read_text(encoding="utf-8")
 
 
 def test_remember_rejects_unknown_token(paths):
@@ -82,6 +85,7 @@ def test_correct_replaces_and_removes(paths):
 def test_write_for_real_to_file(paths):
     result = api.write_for_real(paths, "Dear {{PARTNER}}, see you in {{CITY_HOME}}. {{MISSING}}", "file", "note")
     out = paths.state_dir / "outbox" / "note.txt"
-    assert out.read_text() == "Dear Robin Example, see you in Springfield. {{MISSING}}"
+    assert out.read_text(encoding="utf-8") == "Dear Robin Example, see you in Springfield. {{MISSING}}"
     assert result == {"written_to": str(out), "filled": ["CITY_HOME", "PARTNER"], "unknown": ["MISSING"]}
-    assert (out.stat().st_mode & 0o777) == 0o600
+    if os.name == "posix":  # Windows has no POSIX permission bits
+        assert (out.stat().st_mode & 0o777) == 0o600

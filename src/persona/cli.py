@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from typing import Any
 
 from persona import check, config, connect, migrate, scaffold, server
 from persona.store import PersonaError
@@ -100,7 +101,7 @@ def _overrides(args) -> dict:
 
 def add_path_options(parser: argparse.ArgumentParser, *, nested: bool = False) -> None:
     # On a subcommand, SUPPRESS keeps argparse from resetting values given before it.
-    extra = {"default": argparse.SUPPRESS} if nested else {}
+    extra: dict[str, Any] = {"default": argparse.SUPPRESS} if nested else {}
     parser.add_argument("--data-dir", help="personal data folder", **extra)
     parser.add_argument("--vault-dir", help="vault folder (real names behind tokens)", **extra)
     parser.add_argument("--state-dir", help="per-device folder for logs and output (not synced)", **extra)
@@ -144,7 +145,7 @@ def main(argv: list[str] | None = None) -> None:
         args.func(args)
     except (config.ConfigError, PersonaError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

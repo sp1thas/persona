@@ -29,7 +29,7 @@ def test_read_and_work_mode(paths):
 def test_remember_and_log(paths):
     message = call(build(paths), "remember", topic="family", fact="Robin Example likes jazz")
     assert message == "Saved to family › Notes: {{PARTNER}} likes jazz"
-    record = json.loads((paths.state_dir / "access.jsonl").read_text().splitlines()[-1])
+    record = json.loads((paths.state_dir / "access.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert record["tool"] == "remember" and record["mode"] == "personal"
 
 
@@ -40,4 +40,4 @@ def test_errors_come_back_as_text(paths):
 def test_write_for_real_never_returns_real_values(paths):
     message = call(build(paths), "write_for_real", text="Hi {{PARTNER}}", to="file", name="greeting")
     assert "Robin" not in message
-    assert (paths.state_dir / "outbox" / "greeting.txt").read_text() == "Hi Robin Example"
+    assert (paths.state_dir / "outbox" / "greeting.txt").read_text(encoding="utf-8") == "Hi Robin Example"

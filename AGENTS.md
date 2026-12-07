@@ -14,6 +14,19 @@ copied or committed here.
 - `examples/`: a **fake** persona used by tests and `just demo`
 - `docs/`: setup, how it works, security
 
+## Roadmap and project management
+
+- Project management is hosted on GitHub: milestones (M0 to M6), issues and the repo's Project board. Nothing lives in another tool.
+- `ROADMAP.md` at the repo root is the planning narrative behind them (assessment, milestones, security programme, commercial view). It is deliberately kept local and uncommitted. Never `git add` it.
+- When the owner mentions the roadmap, a roadmap change or a product change (scope, priorities, dates, new or dropped features, decisions such as name, licence or commercial direction), reflect it as described in `ROADMAP.md`: update `ROADMAP.md` first, then mirror it on GitHub with `gh` (create, edit, move, relabel or close issues and milestones; keep the Project board in step). Say what changed on both sides.
+- Finished work: close the matching issue and tick the item in `ROADMAP.md`. New work discovered while coding: open an issue under the right milestone and add it to `ROADMAP.md`.
+- Issues are self-contained: the context, scope, acceptance criteria and milestone go directly in the issue body. Never link or mention `ROADMAP.md` in an issue or PR.
+- Every issue is delivered as a pull request: one issue, one branch, one PR whose description says `Closes #<issue>`. No direct pushes to `main`; the issue closes when the PR merges. Keep PRs small and scoped to their issue; split anything larger into more issues first.
+- A PR is ready when it has tests, updated docs, a CHANGELOG entry once one exists, and passing CI. Mention in the description which roadmap milestone it belongs to.
+- Open a PR only when the owner asks; never merge one yourself.
+- If a roadmap item conflicts with a rule below (the roadmap adds tools and commands beyond "four MCP tools, five CLI commands"), ask the owner, then change the rule in the same change.
+- Seeding issues from `ROADMAP.md` is done by a script kept outside this repo; it skips existing issues, so re-running is safe.
+
 ## Commands
 
 - `just test` runs pytest

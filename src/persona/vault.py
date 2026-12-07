@@ -47,7 +47,7 @@ class Vault:
         self.values: dict[str, str] = {}
         self._raw: dict = {}
         if path is not None and path.exists():
-            data = yaml.safe_load(path.read_text()) or {}
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
             if not isinstance(data, dict):
                 raise PersonaError(f"{path} must be a mapping of TOKEN -> value")
             self._raw = data

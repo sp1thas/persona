@@ -33,19 +33,19 @@ def _args(work: bool) -> list[str]:
 
 
 def _json_config(path: Path, work: bool, dry_run: bool) -> str:
-    config = json.loads(path.read_text()) if path.exists() and path.read_text().strip() else {}
+    config = json.loads(path.read_text(encoding="utf-8")) if path.exists() and path.read_text(encoding="utf-8").strip() else {}
     config.setdefault("mcpServers", {})["persona"] = {"command": server_command(), "args": _args(work)}
     text = json.dumps(config, indent=2) + "\n"
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             shutil.copy2(path, path.with_name(path.name + ".bak"))
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     return f"{'Would write' if dry_run else 'Updated'} {path}"
 
 
 def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
-    text = path.read_text() if path.exists() else ""
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
     # Drop an existing [mcp_servers.persona] block (up to the next table header).
     text = re.sub(r"(?ms)^\[mcp_servers\.persona\]\n.*?(?=^\[|\Z)", "", text).rstrip()
     block = f'[mcp_servers.persona]\ncommand = "{server_command()}"\nargs = {json.dumps(_args(work))}\n'
@@ -54,7 +54,7 @@ def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             shutil.copy2(path, path.with_name(path.name + ".bak"))
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     return f"{'Would write' if dry_run else 'Updated'} {path}"
 
 
@@ -76,10 +76,13 @@ def connect(app: str, *, work: bool = False, dry_run: bool = False) -> str:
         raise ValueError(f"unknown app {app!r}; choose one of {', '.join(APPS)}")
     if app == "claude-code":
         message = _claude_code(work, dry_run)
-    elif app == "codex":
-        message = _codex_config(APPS[app], work, dry_run)
     else:
-        message = _json_config(APPS[app], work, dry_run)
+        target = APPS[app]
+        assert target is not None  # only claude-code has no config file
+        if app == "codex":
+            message = _codex_config(target, work, dry_run)
+        else:
+            message = _json_config(target, work, dry_run)
     mode = "work mode (private topics hidden)" if work else "personal mode (all topics)"
     restart = "" if app == "claude-code" else f" Restart {app} to load it."
     return f"{message}\npersona is connected to {app} in {mode}.{restart}"

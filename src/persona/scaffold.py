@@ -34,19 +34,20 @@ def init(paths: Paths, topics: list[str] | None = None) -> list[str]:
         raise store.PersonaError(f"no template for {', '.join(unknown)}; available: {', '.join(topic_templates())}")
 
     (data / "topics").mkdir(parents=True, exist_ok=True)
-    _write_new(data / "core.md", (TEMPLATES / "core.md").read_text(), created)
-    _write_new(data / ".stignore", (TEMPLATES / "stignore").read_text(), created)
+    _write_new(data / "core.md", (TEMPLATES / "core.md").read_text(encoding="utf-8"), created)
+    _write_new(data / ".stignore", (TEMPLATES / "stignore").read_text(encoding="utf-8"), created)
     _write_new(data / NO_INDEX, "", created)
     # Don't add templates next to migrated data that already has topics, unless asked to.
     if topics is not None or not any((data / "topics").glob("*.md")):
         for name in wanted:
-            _write_new(store.topic_path(data, name), (TEMPLATES / "topics" / f"{name}.md").read_text(), created)
+            _write_new(store.topic_path(data, name), (TEMPLATES / "topics" / f"{name}.md").read_text(encoding="utf-8"), created)
 
     if paths.vault_dir:
         paths.vault_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(paths.vault_dir, 0o700)
+        assert paths.vault_file is not None  # vault_dir is set
         _write_new(paths.vault_file, "# persona vault: TOKEN -> real value. Plaintext; never commit.\n{}\n", created, 0o600)
-        _write_new(paths.vault_dir / ".stignore", (TEMPLATES / "stignore").read_text(), created)
+        _write_new(paths.vault_dir / ".stignore", (TEMPLATES / "stignore").read_text(encoding="utf-8"), created)
         _write_new(paths.vault_dir / NO_INDEX, "", created)
 
     paths.state_dir.mkdir(parents=True, exist_ok=True)

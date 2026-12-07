@@ -79,7 +79,9 @@ def _expand(value: str | os.PathLike | None) -> Path | None:
 
 
 def config_path(explicit: str | os.PathLike | None = None) -> Path:
-    return _expand(explicit or os.environ.get(ENV_CONFIG) or DEFAULT_CONFIG)
+    path = _expand(explicit or os.environ.get(ENV_CONFIG) or DEFAULT_CONFIG)
+    assert path is not None  # DEFAULT_CONFIG is never empty
+    return path
 
 
 def read_config(path: Path) -> dict:
@@ -107,6 +109,7 @@ def resolve(
     vault = pick(vault_dir, ENV_VAULT, "vault_dir")
     state = pick(state_dir, ENV_STATE, "state_dir") or _expand(DEFAULT_STATE)
 
+    assert state is not None  # DEFAULT_STATE is never empty
     if data is None:
         raise ConfigError(
             f"No data dir configured. Pass --data-dir, set {ENV_DATA}, "
@@ -173,5 +176,5 @@ def write_config(
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# persona config (per device). See docs/setup.md."]
     lines += [f"{key} = {_toml_str(cfg[key])}" for key in ("data_dir", "vault_dir", "state_dir") if key in cfg]
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return cfg
