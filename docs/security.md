@@ -1,0 +1,47 @@
+# Security and privacy
+
+persona reduces how much of your real identity is stored with and re-sent to AI apps,
+and keeps private topics away from work tools. It is **pseudonymization, not
+anonymization**: a detailed profile can still point to you through combinations of
+facts, even without names.
+
+## What is protected
+
+| Risk | How |
+|---|---|
+| Known real names stored in topic files | Every save replaces them with placeholders; `persona check` finds hand-typed ones, `--fix` replaces them |
+| Real names re-sent to models later | Apps read placeholders; real values are filled in on your machine by `write_for_real`, which returns only a location |
+| Work tools seeing private topics | Apps connected with `--work` can't read or write private topics |
+| A model switching itself to personal mode | The mode is set in the app's config by `persona connect`, not by anything the model says |
+| Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device |
+| Personal data committed to this repo | Data folders can't be inside a git repo; the pre-commit hook blocks real vault values |
+| Half-written files spreading through sync | Every write goes to a temp file first, then is renamed |
+
+## What is not protected
+
+- **What you type in a chat.** If you say "Maria moved to Lyon", the app's vendor sees
+  "Maria". Placeholders protect what is stored and re-sent later, not your message.
+- **New names the app doesn't flag.** Only names in the vault are replaced automatically.
+  If an app saves a new name without passing it in `new_names`, it stays in the file
+  until you notice it. Review saves now and then.
+- **The vault is plaintext.** Anyone or anything with access to your user account on a
+  device that syncs it can read it. Disk encryption, `600` permissions and syncing it to
+  fewer devices reduce the exposure; they don't remove it.
+- **Apps with shell or file access** can read any file you can, including the vault.
+  The instructions tell them not to; Claude Code's `permissions.deny` can block its Read
+  tool (see setup). Shell commands are not blocked.
+- **No approval before saving.** A wrong fact lands first and is fixed afterwards.
+  Syncthing versioning lets you restore earlier versions.
+- **Facts that identify you in combination** ("the only beekeeper-turned-actuary in a
+  small coastal town"). Keep such details vague.
+- **Vendor retention.** Whatever an app reads is subject to its vendor's data policy.
+  Connect personal-mode apps only to accounts whose terms you accept, and keep personal
+  topics out of work accounts your employer administers.
+
+## Recommendations
+
+1. Turn on full-disk encryption on every device that syncs the vault.
+2. Connect work tools with `--work`.
+3. Run `persona check` weekly, or after editing files by hand.
+4. Turn off apps' own memory features for personal topics, so facts live in one place.
+5. Look at `state/access.jsonl` occasionally.

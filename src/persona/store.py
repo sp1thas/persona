@@ -1,0 +1,180 @@
+"""Topic files: markdown, facts as bullets under `## Section`, optional front-matter.
+
+    <data_dir>/core.md           the overview, always visible
+    <data_dir>/topics/<name>.md  one file per topic
+
+Front-matter is optional; two keys are used:
+
+    description: one line shown in the topic list
+    private: true                hidden from work tools (`persona-mcp --work`)
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
+CORE = "core"
+TO_REVIEW = "To review"
+DEFAULT_SECTION = "Notes"
+TMP_SUFFIX = ".persona-tmp"
+
+
+class PersonaError(Exception):
+    pass
+
+
+@dataclass
+class Topic:
+    name: str
+    path: Path
+    meta: dict = field(default_factory=dict)
+    body: str = ""
+
+    @property
+    def private(self) -> bool:
+        return self.name != CORE and bool(self.meta.get("private", False))
+
+    @property
+    def description(self) -> str:
+        return str(self.meta.get("description", ""))
+
+    def facts(self) -> list[str]:
+        return [line[2:].strip() for line in self.body.splitlines() if line.startswith("- ")]
+
+    def section_facts(self, section: str) -> list[str]:
+        lines = self.body.split("\n")
+        bounds = _section_range(lines, section)
+        if bounds is None:
+            return []
+        return [lines[i][2:].strip() for i in range(bounds[0] + 1, bounds[1]) if lines[i].startswith("- ")]
+
+    def render(self) -> str:
+        if not self.meta:
+            return self.body
+        meta = yaml.safe_dump(self.meta, sort_keys=False, allow_unicode=True, default_flow_style=None, width=10_000)
+        return f"---\n{meta}---\n{self.body}"
+
+
+def parse(text: str) -> tuple[dict, str]:
+    match = FRONT_MATTER.match(text)
+    if not match:
+        return {}, text
+    meta = yaml.safe_load(match.group(1)) or {}
+    if not isinstance(meta, dict):
+        raise PersonaError("front-matter must be a mapping")
+    return meta, text[match.end():]
+
+
+def topic_name(raw: str) -> str:
+    """Normalize what an agent passes ("Family", "side projects") to a file name."""
+    name = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
+    if not name:
+        raise PersonaError(f"invalid topic name {raw!r}")
+    return name
+
+
+def is_conflict(path: Path) -> bool:
+    return ".sync-conflict-" in path.name
+
+
+def topic_path(data_dir: Path, name: str) -> Path:
+    return data_dir / "core.md" if name == CORE else data_dir / "topics" / f"{name}.md"
+
+
+def topic_names(data_dir: Path) -> list[str]:
+    names = [CORE] if (data_dir / "core.md").exists() else []
+    for path in sorted((data_dir / "topics").glob("*.md")):
+        if not path.name.startswith(".") and not is_conflict(path):
+            names.append(path.stem)
+    return names
+
+
+def load(data_dir: Path, name: str) -> Topic:
+    path = topic_path(data_dir, name)
+    if not path.exists():
+        raise PersonaError(f"unknown topic {name!r}")
+    meta, body = parse(path.read_text())
+    return Topic(name=name, path=path, meta=meta, body=body)
+
+
+def load_all(data_dir: Path) -> list[Topic]:
+    return [load(data_dir, name) for name in topic_names(data_dir)]
+
+
+def new_topic(data_dir: Path, name: str, private: bool) -> Topic:
+    title = name.replace("-", " ").capitalize()
+    meta = {"private": True} if private else {}
+    return Topic(name=name, path=topic_path(data_dir, name), meta=meta, body=f"# {title}\n")
+
+
+def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
+    """Write via temp file + rename so Syncthing never sees a half-written file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}{TMP_SUFFIX}")
+    tmp.write_text(text)
+    if mode is not None:
+        os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def save(topic: Topic) -> None:
+    atomic_write(topic.path, topic.render())
+
+
+# --- facts inside a topic body ---------------------------------------------------
+
+
+def _section_range(lines: list[str], section: str) -> tuple[int, int] | None:
+    start = None
+    for i, line in enumerate(lines):
+        if start is None:
+            if line.strip().lower() == f"## {section}".lower():
+                start = i
+        elif line.startswith("## ") or line.startswith("# "):
+            return start, i
+    return (start, len(lines)) if start is not None else None
+
+
+def add_fact(body: str, section: str, text: str) -> str:
+    """Append a bullet to a section (created if missing). Raises on exact duplicates."""
+    lines = body.rstrip("\n").split("\n") if body.strip() else []
+    bullet = f"- {text.strip()}"
+    bounds = _section_range(lines, section)
+    if bounds is None:
+        lines += ["", f"## {section}", "", bullet]
+    else:
+        start, end = bounds
+        if any(lines[i].rstrip() == bullet for i in range(start + 1, end)):
+            raise PersonaError("already saved")
+        insert_at = end
+        while insert_at - 1 > start and not lines[insert_at - 1].strip():
+            insert_at -= 1
+        if insert_at - 1 == start:  # empty section: keep a blank line after the heading
+            lines.insert(insert_at, "")
+            insert_at += 1
+        lines.insert(insert_at, bullet)
+        if insert_at + 1 < len(lines) and lines[insert_at + 1].strip():
+            lines.insert(insert_at + 1, "")
+    return "\n".join(lines).lstrip("\n") + "\n"
+
+
+def replace_fact(body: str, old: str, new: str) -> str:
+    """Replace (or, with an empty `new`, remove) the bullet matching `old` exactly, in any section."""
+    lines = body.split("\n")
+    target = f"- {old.strip()}"
+    matches = [i for i, line in enumerate(lines) if line.rstrip() == target]
+    if not matches:
+        raise PersonaError(f"no saved fact matches {old!r} exactly; read the topic and copy the line")
+    if len(matches) > 1:
+        raise PersonaError(f"{old!r} appears more than once; remove the duplicate by hand")
+    if new.strip():
+        lines[matches[0]] = f"- {new.strip()}"
+    else:
+        del lines[matches[0]]
+    return "\n".join(lines)

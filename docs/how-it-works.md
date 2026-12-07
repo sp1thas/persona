@@ -1,0 +1,119 @@
+# How it works
+
+## Design in one picture
+
+```text
+ app (Claude Code, Desktop, Cursor, …)
+   │  MCP over stdio: persona-mcp [--work]
+   ▼
+ persona-mcp ── read_persona · remember · correct · write_for_real
+   │
+   ├─ data/   core.md, topics/*.md       facts with {{PLACEHOLDERS}} only
+   ├─ vault/  tokens.yaml                 {{PLACEHOLDER}} → real value
+   └─ state/  access.jsonl, outbox/       per device, not synced
+```
+
+The code lives in `src/persona/`:
+
+| File | Responsibility |
+|---|---|
+| `api.py` | The four operations: read, remember, correct, write_for_real |
+| `server.py` | `persona-mcp`: exposes the operations as MCP tools, logs every call |
+| `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
+| `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
+| `config.py` | Folder resolution and safety checks |
+| `cli.py` | `init`, `connect`, `check`, `serve`, `migrate` |
+| `connect.py`, `check.py`, `migrate.py`, `scaffold.py` | One file per CLI command |
+| `guard.py` | Pre-commit hook for this repo |
+
+## Data flows
+
+**Reading.** `read_persona()` returns `core.md` plus the list of topics with their
+descriptions and fact counts. `read_persona(topic)` returns one topic. In work mode,
+private topics are left out of the list and refused when asked for.
+
+**Saving.** `remember(topic, fact, section?, new_names?)`:
+1. Stores any `new_names` in the vault (refusing to reuse a placeholder for a different value).
+2. Replaces every known real value in the fact with its placeholder (case-insensitive,
+   whole words, longest values first).
+3. Rejects the fact if it uses a placeholder the vault doesn't know.
+4. Appends it as a bullet under the section (default `## Notes`), creating the topic or
+   section if needed, and refusing exact duplicates.
+
+There's no approval step: the app reports what it saved, you review in your editor, and
+Syncthing's file versioning is the undo.
+
+**Correcting.** `correct(topic, old, new)` finds the bullet that matches `old` exactly
+(after tokenizing it) and replaces it, or removes it if `new` is empty.
+
+**Writing for real.** `write_for_real(text)` fills placeholders with real values and
+puts the result in the clipboard or `state/outbox/` (`600` permissions). The app only
+gets the location back.
+
+## File formats
+
+### Config: `~/.config/persona/config.toml` (per device)
+
+```toml
+data_dir = "/Users/me/sync/persona/data"
+vault_dir = "/Users/me/sync/persona/vault"
+state_dir = "/Users/me/.local/state/persona"   # optional, this is the default
+```
+
+Environment variables `PERSONA_DATA_DIR`, `PERSONA_VAULT_DIR`, `PERSONA_STATE_DIR` and
+`PERSONA_CONFIG` override it, and command-line flags override those. Apps usually don't
+pass your shell environment to MCP servers, so the config file is the reliable option.
+
+### Topic file: `topics/<name>.md`
+
+```markdown
+---
+description: Household money. Income, fixed costs, savings goals.
+private: true
+---
+# Finance
+
+## Fixed costs
+
+- Rent ~€1,150/month
+- After-school club ~€250/month (since 2025-09)
+
+## To review
+
+- {{PARTNER}} prefers paying bills from {{BANK_MAIN}}
+```
+
+- Front-matter is optional; `description` and `private` are the only keys used.
+- Facts are lines starting with `- `. Anything else (prose, comments) is kept as-is.
+- `## To review` holds facts that need sorting; `persona check` counts them.
+- `core.md` is the same format, has no front-matter, and is never private.
+
+### Vault: `vault/tokens.yaml`
+
+```yaml
+PARTNER: Robin Example
+CITY_HOME: Springfield
+BANK_MAIN: {value: Example Bank, note: day-to-day bank}
+```
+
+Placeholder names are `UPPER_SNAKE_CASE` and named by role. Edit the file directly to
+change a value (for example after a move); everything that uses the placeholder
+follows. Values shorter than 3 characters aren't tokenized automatically.
+
+### Access log: `state/access.jsonl`
+
+```json
+{"ts": "2026-11-09T10:21:44", "mode": "work", "tool": "read_persona", "topic": "career"}
+```
+
+## Design choices
+
+| Choice | Why |
+|---|---|
+| MCP tools only, stdio only | Every MCP app supports tools; nothing listens on the network |
+| Usage rules in the server's instructions and tool descriptions | No per-app instruction files to install or keep in sync |
+| Tokenizing in the server, not the model | Known names are caught every time, whatever the app does |
+| Save first, review later | Fewer interruptions; files are plain text and versioned by Syncthing |
+| Two access levels (personal, work) | Covers the real need without a policy file |
+| Config and files re-read on every call | Changes from other devices apply immediately |
+| Temp file + rename for every write | Syncthing never syncs a half-written file |

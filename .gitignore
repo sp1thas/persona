@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+adapters/dist/
+.DS_Store
+
+# Real personal data never lives in this repo. These are belt-and-braces.
+tokens.yaml
+!examples/vault/tokens.yaml
+*.sync-conflict-*
+.stfolder

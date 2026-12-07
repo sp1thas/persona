@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "persona"
+version = "0.1.0"
+description = "Vendor-agnostic, pseudonymized personal context for AI agents"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0",
+    "mcp>=2.3,<3",
+]
+
+[project.scripts]
+persona = "persona.cli:main"
+persona-mcp = "persona.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/persona"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

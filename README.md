@@ -1,0 +1,109 @@
+# persona
+
+One personal context for all your AI apps (Claude Code, Claude Desktop, Cursor, Codex,
+and whatever comes next), kept as plain markdown in a folder you own, with real names
+replaced by placeholders like `{{PARTNER}}`.
+
+- **Just talk.** Apps read your persona when it helps, and save what you tell them
+  ("remember that…") straight away.
+- **No real names in the files.** Known names are swapped for placeholders automatically
+  on every save. The real values live in a separate vault file and are only filled in on
+  your machine, never sent back to a model.
+- **Private topics stay private.** Topics marked `private` (finance, family, health)
+  are hidden from apps you connect in work mode.
+- **Your folder, your sync.** Plain files you can edit in any editor and sync with
+  Syncthing. This repo holds code only.
+
+```text
+  Claude Code ────┐                    ┌─ data/   core.md, topics/*.md          (synced)
+  Claude Desktop ─┼── persona-mcp ─────┤
+  Cursor --work ──┘   (4 tools)        └─ vault/  tokens.yaml: {{X}} → real value (synced, plaintext)
+```
+
+## Setup (5 minutes)
+
+Prerequisites: [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+
+```bash
+cd persona && just setup
+```
+
+```bash
+persona init --data-dir ~/sync/persona/data --vault-dir ~/sync/persona/vault
+```
+
+Then connect your apps. Each command does the whole registration:
+
+```bash
+persona connect claude-code
+```
+
+```bash
+persona connect claude-desktop
+```
+
+```bash
+persona connect cursor --work
+```
+
+`--work` hides private topics from that app. Restart Claude Desktop or Cursor after
+connecting.
+
+## Daily use
+
+| You say | What happens |
+|---|---|
+| "What do you know about me?" | The app reads your overview |
+| "Help me plan this month's budget" | It reads the `finance` topic |
+| "Remember that my sister Maria moved to Lyon" | Saved as `{{SISTER}} moved to {{CITY_SISTER}}`; Maria and Lyon go to the vault; the app tells you what it saved |
+| "Actually she moved to Paris" | The fact is corrected |
+| "Write my sister a birthday message" | Written with `{{SISTER}}`; the real name is filled in on your machine and put in your clipboard |
+| "Interview me to fill in my persona" | The app asks you questions and saves the answers |
+
+Review or tidy anything by opening the folder in any editor (Obsidian works well). Now
+and then, run:
+
+```bash
+persona check
+```
+
+It reports real names typed by hand (`persona check --fix` replaces them),
+Syncthing conflicts, and facts waiting in "To review" sections.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `persona init [--data-dir …] [--vault-dir …] [--topics a,b]` | Save folder paths and create missing files. Safe to re-run |
+| `persona connect <app> [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor` or `codex` |
+| `persona check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
+| `persona serve [--work]` | Run the MCP server (`persona-mcp` does the same) |
+| `persona migrate` | Convert data from the first persona format (backup kept) |
+
+## The four tools apps get
+
+| Tool | Does |
+|---|---|
+| `read_persona(topic?)` | The overview and topic list, or one topic |
+| `remember(topic, fact, section?, new_names?)` | Save a fact; names are tokenized automatically |
+| `correct(topic, old, new?)` | Update a fact, or delete it with an empty `new` |
+| `write_for_real(text, to?)` | Fill placeholders with real values into the clipboard or a file |
+
+## Documentation
+
+- [docs/setup.md](docs/setup.md): setup in detail, Syncthing, each app, another device, troubleshooting
+- [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
+- [docs/security.md](docs/security.md): what is protected and what isn't
+
+## Development
+
+```bash
+just test
+```
+
+```bash
+just inspect --work
+```
+
+The second command opens the MCP Inspector (needs Node). See [AGENTS.md](AGENTS.md) for
+conventions.

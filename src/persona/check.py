@@ -1,0 +1,76 @@
+"""`persona check`: is the data safe and tidy? `--fix` tokenizes real names typed by hand."""
+
+from __future__ import annotations
+
+import stat
+from pathlib import Path
+
+from persona import store
+from persona.config import Paths
+from persona.store import PersonaError
+from persona.vault import Vault, tokens_in
+
+V1_LEFTOVERS = ("modules", "inbox", "changelog", "policy.yaml")
+
+
+def _mode(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def conflicts(paths: Paths) -> list[Path]:
+    roots = [paths.data_dir] + ([paths.vault_dir] if paths.vault_dir else [])
+    return sorted(p for root in roots if root.exists() for p in root.rglob("*.sync-conflict-*"))
+
+
+def check(paths: Paths, *, fix: bool = False) -> dict:
+    problems: list[str] = []  # must be fixed: real names in files, broken files, unknown tokens
+    notes: list[str] = []     # worth a look
+    fixed: list[str] = []
+
+    vault = Vault(paths.vault_file)
+    if not vault.configured:
+        notes.append("No vault folder configured: names can't be tokenized or filled in.")
+    elif paths.vault_file.exists():
+        if _mode(paths.vault_file) & 0o077:
+            problems.append(f"{paths.vault_file} can be read by other users: run chmod 600 on it.")
+        if _mode(paths.vault_dir) & 0o077:
+            problems.append(f"{paths.vault_dir} can be opened by other users: run chmod 700 on it.")
+
+    for name in store.topic_names(paths.data_dir):
+        try:
+            topic = store.load(paths.data_dir, name)
+        except (PersonaError, ValueError) as exc:
+            problems.append(f"{name}: can't read the front-matter ({exc}).")
+            continue
+        leaked = vault.leaks(topic.body)
+        if leaked and fix:
+            topic.body, _ = vault.tokenize(topic.body)
+            store.save(topic)
+            fixed.append(f"{name}: replaced real names with {', '.join('{{' + t + '}}' for t in leaked)}")
+        elif leaked:
+            problems.append(f"{name}: contains real names for {', '.join(leaked)} (run `persona check --fix`).")
+        unknown = tokens_in(topic.body) - set(vault.values)
+        if unknown and vault.configured:
+            problems.append(f"{name}: tokens missing from the vault: {', '.join(sorted(unknown))}.")
+        review = len(topic.section_facts(store.TO_REVIEW))
+        if review:
+            notes.append(f"{name}: {review} fact(s) in 'To review'; move or delete them in your editor.")
+        if not topic.facts():
+            notes.append(f"{name}: empty.")
+
+    for path in conflicts(paths):
+        problems.append(f"Syncthing conflict copy: {path}. Merge it into the original, then delete it.")
+
+    leftovers = [item for item in V1_LEFTOVERS if (paths.data_dir / item).exists()]
+    if leftovers:
+        notes.append(f"Old-format files found ({', '.join(leftovers)}): run `persona migrate`.")
+
+    return {"ok": not problems, "problems": problems, "notes": notes, "fixed": fixed}
+
+
+def format_report(result: dict) -> str:
+    lines = []
+    for title, key in (("Fixed", "fixed"), ("Problems", "problems"), ("Notes", "notes")):
+        if result[key]:
+            lines += [f"{title}:"] + [f"  - {item}" for item in result[key]]
+    return "\n".join(lines) if lines else "All good."

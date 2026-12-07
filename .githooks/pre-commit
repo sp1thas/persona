@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks commits that contain real vault values, a real tokens.yaml or Syncthing conflict files.
+# Enabled by `just setup` (git config core.hooksPath .githooks).
+exec uv run --quiet python -m persona.guard

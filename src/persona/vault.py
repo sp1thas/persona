@@ -1,0 +1,121 @@
+"""The vault: a plaintext `tokens.yaml` mapping TOKEN -> real value.
+
+    PARTNER: Robin Example
+    BANK_MAIN: {value: Example Bank, note: day-to-day bank}   # long form also accepted
+
+Writes swap known real values for {{TOKENS}} automatically (`tokenize`). Values only
+leave this module through `fill`, whose output goes to the clipboard or a file,
+never back to a model.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+import yaml
+
+from persona.store import PersonaError, atomic_write
+
+TOKEN = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
+TOKEN_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+# Values shorter than this collide with ordinary words too often to replace automatically.
+MIN_VALUE_LEN = 3
+HEADER = "# persona vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.\n"
+
+
+def _norm(value: str) -> str:
+    return " ".join(str(value).split()).casefold()
+
+
+def tokens_in(text: str) -> set[str]:
+    """Tokens used in `text`, ignoring HTML comments (template hints)."""
+    return set(TOKEN.findall(re.sub(r"<!--.*?-->", "", text, flags=re.S)))
+
+
+def token_name(raw: str) -> str:
+    name = re.sub(r"[^A-Z0-9]+", "_", raw.strip().strip("{}").upper()).strip("_")
+    if not TOKEN_NAME.match(name):
+        raise PersonaError(f"invalid token name {raw!r} (use a role like PARTNER or CITY_HOME)")
+    return name
+
+
+class Vault:
+    def __init__(self, path: Path | None):
+        self.path = path
+        self.values: dict[str, str] = {}
+        self._raw: dict = {}
+        if path is not None and path.exists():
+            data = yaml.safe_load(path.read_text()) or {}
+            if not isinstance(data, dict):
+                raise PersonaError(f"{path} must be a mapping of TOKEN -> value")
+            self._raw = data
+            for name, entry in data.items():
+                value = entry.get("value", "") if isinstance(entry, dict) else entry
+                self.values[str(name)] = str(value)
+
+    @property
+    def configured(self) -> bool:
+        return self.path is not None
+
+    def match(self, value: str) -> str | None:
+        wanted = _norm(value)
+        return next((name for name, v in self.values.items() if _norm(v) == wanted), None)
+
+    def add(self, token: str, value: str) -> bool:
+        """Store a new name. Returns False when the value is already stored (under any token)."""
+        if not self.configured:
+            raise PersonaError("no vault_dir configured, so new names can't be stored")
+        value = " ".join(value.split())
+        if not value:
+            raise PersonaError(f"empty value for {{{{{token}}}}}")
+        if self.match(value):
+            return False
+        if token in self.values:
+            raise PersonaError(f"{{{{{token}}}}} already stands for someone or something else; pick another name")
+        self.values[token] = value
+        self._raw[token] = value
+        return True
+
+    def save(self) -> None:
+        if self.path is None:
+            raise PersonaError("no vault_dir configured")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.path.parent, 0o700)
+        body = yaml.safe_dump(self._raw, sort_keys=True, allow_unicode=True) if self._raw else "{}\n"
+        atomic_write(self.path, HEADER + body, mode=0o600)
+
+    def _patterns(self):
+        # Longest values first, so "Robin Example" wins over "Robin".
+        for name, value in sorted(self.values.items(), key=lambda kv: -len(kv[1])):
+            if len(value.strip()) >= MIN_VALUE_LEN:
+                pattern = r"\s+".join(re.escape(part) for part in value.split())
+                yield name, re.compile(rf"(?<![\w{{]){pattern}(?![\w}}])", re.IGNORECASE)
+
+    def tokenize(self, text: str) -> tuple[str, list[str]]:
+        """Replace known real values with their tokens. Returns (text, tokens used)."""
+        used = []
+        for name, pattern in self._patterns():
+            text, count = pattern.subn(f"{{{{{name}}}}}", text)
+            if count:
+                used.append(name)
+        return text, sorted(used)
+
+    def leaks(self, text: str) -> list[str]:
+        """Tokens whose real value appears verbatim in `text`."""
+        return sorted(name for name, pattern in self._patterns() if pattern.search(text))
+
+    def fill(self, text: str) -> tuple[str, list[str], list[str]]:
+        """Replace tokens with real values. Returns (text, filled, unknown)."""
+        filled, unknown = set(), set()
+
+        def sub(match: re.Match) -> str:
+            name = match.group(1)
+            if name in self.values:
+                filled.add(name)
+                return self.values[name]
+            unknown.add(name)
+            return match.group(0)
+
+        return TOKEN.sub(sub, text), sorted(filled), sorted(unknown)

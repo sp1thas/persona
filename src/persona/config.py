@@ -1,0 +1,177 @@
+"""Resolve where personal data lives.
+
+Precedence (most specific wins): explicit arguments > environment variables >
+config file. There is deliberately no default data dir: if nothing is set we
+fail rather than silently create a profile somewhere unexpected.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+ENV_CONFIG = "PERSONA_CONFIG"
+ENV_DATA = "PERSONA_DATA_DIR"
+ENV_VAULT = "PERSONA_VAULT_DIR"
+ENV_STATE = "PERSONA_STATE_DIR"
+ENV_DEVICE = "PERSONA_DEVICE"
+
+DEFAULT_CONFIG = Path("~/.config/persona/config.toml")
+DEFAULT_STATE = Path("~/.local/state/persona")
+
+# src/persona/config.py -> repo root (only meaningful for editable installs)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Paths:
+    data_dir: Path
+    vault_dir: Path | None
+    state_dir: Path
+    config_file: Path
+
+    @property
+    def vault_file(self) -> Path | None:
+        return self.vault_dir / "tokens.yaml" if self.vault_dir else None
+
+    def as_dict(self) -> dict:
+        return {
+            "data_dir": str(self.data_dir),
+            "vault_dir": str(self.vault_dir) if self.vault_dir else None,
+            "state_dir": str(self.state_dir),
+            "config_file": str(self.config_file),
+            "data_in_syncthing": in_syncthing(self.data_dir),
+            "vault_in_syncthing": in_syncthing(self.vault_dir) if self.vault_dir else None,
+        }
+
+
+def hostname() -> str:
+    """Device name used for per-device inbox and changelog files."""
+    name = os.environ.get(ENV_DEVICE, "")
+    if not name and sys.platform == "darwin":
+        try:
+            name = subprocess.run(
+                ["scutil", "--get", "LocalHostName"], capture_output=True, text=True, check=True
+            ).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            name = ""
+    if not name:
+        raw = socket.gethostname()
+        # An IP-like hostname (common on some networks) would collapse to "192"; keep it whole.
+        name = raw if raw.replace(".", "").isdigit() else raw.split(".")[0]
+    return re.sub(r"[^A-Za-z0-9-]", "-", name).strip("-") or "unknown-host"
+
+
+def _expand(value: str | os.PathLike | None) -> Path | None:
+    if value in (None, ""):
+        return None
+    return Path(os.path.expandvars(str(value))).expanduser().resolve()
+
+
+def config_path(explicit: str | os.PathLike | None = None) -> Path:
+    return _expand(explicit or os.environ.get(ENV_CONFIG) or DEFAULT_CONFIG)
+
+
+def read_config(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    with path.open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def resolve(
+    data_dir: str | None = None,
+    vault_dir: str | None = None,
+    state_dir: str | None = None,
+    config_file: str | None = None,
+    *,
+    require_existing: bool = True,
+) -> Paths:
+    cfg_path = config_path(config_file)
+    cfg = read_config(cfg_path)
+
+    def pick(arg, env, key):
+        return _expand(arg or os.environ.get(env) or cfg.get(key))
+
+    data = pick(data_dir, ENV_DATA, "data_dir")
+    vault = pick(vault_dir, ENV_VAULT, "vault_dir")
+    state = pick(state_dir, ENV_STATE, "state_dir") or _expand(DEFAULT_STATE)
+
+    if data is None:
+        raise ConfigError(
+            f"No data dir configured. Pass --data-dir, set {ENV_DATA}, "
+            f"or run `persona config set --data-dir PATH` (writes {cfg_path})."
+        )
+
+    paths = Paths(data_dir=data, vault_dir=vault, state_dir=state, config_file=cfg_path)
+    validate(paths, require_existing=require_existing)
+    return paths
+
+
+def git_root(path: Path) -> Path | None:
+    for candidate in (path, *path.parents):
+        if (candidate / ".git").exists():
+            return candidate
+    return None
+
+
+def in_syncthing(path: Path) -> bool:
+    return any((candidate / ".stfolder").exists() for candidate in (path, *path.parents))
+
+
+def _is_within(child: Path, parent: Path) -> bool:
+    return child == parent or parent in child.parents
+
+
+def check_location(name: str, path: Path, *, require_existing: bool = True) -> None:
+    if require_existing and not path.is_dir():
+        raise ConfigError(f"{name} does not exist: {path} (run `persona init`)")
+    if _is_within(path, REPO_ROOT) and (REPO_ROOT / "pyproject.toml").exists():
+        raise ConfigError(f"{name} must live outside the persona code repo: {path}")
+    repo = git_root(path)
+    if repo is not None:
+        raise ConfigError(f"{name} is inside a git repository ({repo}); personal data must not be: {path}")
+
+
+def check_separate(data_dir: Path | None, vault_dir: Path | None) -> None:
+    if data_dir and vault_dir and (_is_within(vault_dir, data_dir) or _is_within(data_dir, vault_dir)):
+        raise ConfigError("data_dir and vault_dir must be separate folders (neither inside the other)")
+
+
+def validate(paths: Paths, *, require_existing: bool = True) -> None:
+    check_location("data_dir", paths.data_dir, require_existing=require_existing)
+    if paths.vault_dir:
+        check_location("vault_dir", paths.vault_dir, require_existing=require_existing)
+    check_separate(paths.data_dir, paths.vault_dir)
+
+
+def _toml_str(value: Path | str) -> str:
+    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def write_config(
+    path: Path,
+    data_dir: Path | None = None,
+    vault_dir: Path | None = None,
+    state_dir: Path | None = None,
+) -> dict:
+    """Merge the given keys into the config file and return the result."""
+    cfg = read_config(path)
+    for key, value in (("data_dir", data_dir), ("vault_dir", vault_dir), ("state_dir", state_dir)):
+        if value is not None:
+            cfg[key] = str(value)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["# persona config (per device). See docs/setup.md."]
+    lines += [f"{key} = {_toml_str(cfg[key])}" for key in ("data_dir", "vault_dir", "state_dir") if key in cfg]
+    path.write_text("\n".join(lines) + "\n")
+    return cfg
