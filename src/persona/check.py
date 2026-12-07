@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 from pathlib import Path
 
@@ -32,10 +33,13 @@ def check(paths: Paths, *, fix: bool = False) -> dict:
         notes.append("No vault folder configured: names can't be tokenized or filled in.")
     elif (vault_file := paths.vault_file) is not None and vault_file.exists():
         assert paths.vault_dir is not None  # vault_file exists only when vault_dir is set
-        if _mode(vault_file) & 0o077:
-            problems.append(f"{vault_file} can be read by other users: run chmod 600 on it.")
-        if _mode(paths.vault_dir) & 0o077:
-            problems.append(f"{paths.vault_dir} can be opened by other users: run chmod 700 on it.")
+        if os.name != "posix":
+            notes.append("Vault permissions can't be checked on this platform (no POSIX permission bits).")
+        else:
+            if _mode(vault_file) & 0o077:
+                problems.append(f"{vault_file} can be read by other users: run chmod 600 on it.")
+            if _mode(paths.vault_dir) & 0o077:
+                problems.append(f"{paths.vault_dir} can be opened by other users: run chmod 700 on it.")
 
     for name in store.topic_names(paths.data_dir):
         try:

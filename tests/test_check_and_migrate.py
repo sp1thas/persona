@@ -1,6 +1,8 @@
 import json
 import os
 
+import pytest
+
 from persona import check, config, connect, migrate, scaffold, store
 from persona.vault import Vault, tokens_in
 
@@ -44,6 +46,7 @@ def test_check_finds_and_fixes_hand_typed_names(paths):
     assert "- {{PARTNER}} loves jazz" in family.read_text(encoding="utf-8")
 
 
+@pytest.mark.skipif(os.name != "posix", reason="needs POSIX permission bits")
 def test_check_flags_loose_vault_permissions(paths):
     paths.vault_file.chmod(0o644)
     assert any("chmod 600" in p for p in check.check(paths)["problems"])
