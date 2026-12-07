@@ -1,4 +1,0 @@
-// persona: never sync temp files or OS junk
-(?d).DS_Store
-*.persona-tmp
-.*.persona-tmp

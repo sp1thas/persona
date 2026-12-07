@@ -6,7 +6,7 @@
 Front-matter is optional; two keys are used:
 
     description: one line shown in the topic list
-    private: true                hidden from work tools (`persona-mcp --work`)
+    private: true                hidden from work tools (`veilkeep-mcp --work`)
 """
 
 from __future__ import annotations
@@ -26,10 +26,10 @@ FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
 CORE = "core"
 TO_REVIEW = "To review"
 DEFAULT_SECTION = "Notes"
-TMP_SUFFIX = ".persona-tmp"
+TMP_SUFFIX = ".veilkeep-tmp"
 
 
-class PersonaError(Exception):
+class VeilkeepError(Exception):
     pass
 
 
@@ -71,7 +71,7 @@ def parse(text: str) -> tuple[dict, str]:
         return {}, text
     meta = yaml.safe_load(match.group(1)) or {}
     if not isinstance(meta, dict):
-        raise PersonaError("front-matter must be a mapping")
+        raise VeilkeepError("front-matter must be a mapping")
     return meta, text[match.end():]
 
 
@@ -79,7 +79,7 @@ def topic_name(raw: str) -> str:
     """Normalize what an agent passes ("Family", "side projects") to a file name."""
     name = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
     if not name:
-        raise PersonaError(f"invalid topic name {raw!r}")
+        raise VeilkeepError(f"invalid topic name {raw!r}")
     return name
 
 
@@ -102,7 +102,7 @@ def topic_names(data_dir: Path) -> list[str]:
 def load(data_dir: Path, name: str) -> Topic:
     path = topic_path(data_dir, name)
     if not path.exists():
-        raise PersonaError(f"unknown topic {name!r}")
+        raise VeilkeepError(f"unknown topic {name!r}")
     meta, body = parse(path.read_text(encoding="utf-8"))
     return Topic(name=name, path=path, meta=meta, body=body)
 
@@ -154,7 +154,7 @@ def write_lock(state_dir: Path, timeout: float = 30.0) -> Iterator[None]:
         with FileLock(state_dir / "write.lock", timeout=timeout):
             yield
     except Timeout:
-        raise PersonaError("another persona write is in progress; try again in a moment") from None
+        raise VeilkeepError("another veilkeep write is in progress; try again in a moment") from None
 
 
 def save(topic: Topic) -> None:
@@ -185,7 +185,7 @@ def add_fact(body: str, section: str, text: str) -> str:
     else:
         start, end = bounds
         if any(lines[i].rstrip() == bullet for i in range(start + 1, end)):
-            raise PersonaError("already saved")
+            raise VeilkeepError("already saved")
         insert_at = end
         while insert_at - 1 > start and not lines[insert_at - 1].strip():
             insert_at -= 1
@@ -204,9 +204,9 @@ def replace_fact(body: str, old: str, new: str) -> str:
     target = f"- {old.strip()}"
     matches = [i for i, line in enumerate(lines) if line.rstrip() == target]
     if not matches:
-        raise PersonaError(f"no saved fact matches {old!r} exactly; read the topic and copy the line")
+        raise VeilkeepError(f"no saved fact matches {old!r} exactly; read the topic and copy the line")
     if len(matches) > 1:
-        raise PersonaError(f"{old!r} appears more than once; remove the duplicate by hand")
+        raise VeilkeepError(f"{old!r} appears more than once; remove the duplicate by hand")
     if new.strip():
         lines[matches[0]] = f"- {new.strip()}"
     else:

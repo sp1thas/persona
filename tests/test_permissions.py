@@ -6,8 +6,8 @@ import stat
 
 import pytest
 
-from persona import api, config, server, store
-from persona.vault import Vault
+from veilkeep import api, config, server, store
+from veilkeep.vault import Vault
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX permission bits")
 

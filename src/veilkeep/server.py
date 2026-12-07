@@ -1,7 +1,7 @@
-"""persona-mcp: the MCP server every app launches over stdio.
+"""veilkeep-mcp: the MCP server every app launches over stdio.
 
-    persona-mcp          personal apps: all topics
-    persona-mcp --work   work apps: private topics hidden
+    veilkeep-mcp          personal apps: all topics
+    veilkeep-mcp --work   work apps: private topics hidden
 
 Paths are re-read on every call, so changes synced by Syncthing apply without a restart.
 """
@@ -16,11 +16,11 @@ from datetime import datetime
 
 from mcp.server.mcpserver import MCPServer
 
-from persona import api, config, store
-from persona.store import PersonaError
+from veilkeep import api, config, store
+from veilkeep.store import VeilkeepError
 
 INSTRUCTIONS = """\
-persona holds what the user wants AI apps to know about them: background, family, work,
+Veilkeep holds what the user wants AI apps to know about them: background, family, work,
 money, preferences. Use it whenever knowing the user would make your answer better.
 
 - Start with read_persona() for the overview; read a topic only when the task needs it.
@@ -30,7 +30,7 @@ money, preferences. Use it whenever knowing the user would make your answer bett
   and tell them in one line what you saved. Use correct() when something changed.
 - For anything addressed to real people (a message, an email, a form), write it with the
   placeholders and call write_for_real(). You won't see the filled-in text.
-- Don't use your own built-in memory for personal facts; use persona.
+- Don't use your own built-in memory for personal facts; use Veilkeep.
 """
 
 PLACEHOLDER_RULES = (
@@ -42,7 +42,7 @@ PLACEHOLDER_RULES = (
 
 def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
     overrides = overrides or {}
-    mcp = MCPServer("persona", instructions=INSTRUCTIONS)
+    mcp = MCPServer("veilkeep", instructions=INSTRUCTIONS)
     mode = "work" if work else "personal"
 
     def paths() -> config.Paths:
@@ -72,7 +72,7 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         p = paths()
         try:
             result = api.remember(p, topic, fact, section, new_names, work=work)
-        except PersonaError as exc:
+        except VeilkeepError as exc:
             log(p, "remember", topic=topic, error=str(exc))
             return f"Not saved: {exc}"
         log(p, "remember", topic=result["topic"], new_names=result["new_names"])
@@ -87,7 +87,7 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         p = paths()
         try:
             result = api.correct(p, topic, old, new, new_names, work=work)
-        except PersonaError as exc:
+        except VeilkeepError as exc:
             log(p, "correct", topic=topic, error=str(exc))
             return f"Not changed: {exc}"
         log(p, "correct", topic=result["topic"], removed=result["new"] is None)
@@ -101,7 +101,7 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         p = paths()
         try:
             result = api.write_for_real(p, text, to, name)
-        except PersonaError as exc:
+        except VeilkeepError as exc:
             return f"Not written: {exc}"
         log(p, "write_for_real", to=to, filled=result["filled"])
         message = f"Done: the text with real names is in {result['written_to']}."
@@ -116,20 +116,26 @@ def main_with(overrides: dict | None = None, *, work: bool = False) -> None:
     try:
         config.resolve(**(overrides or {}))  # fail fast with a readable error
     except config.ConfigError as exc:
-        print(f"persona-mcp: {exc}", file=sys.stderr)  # apps show this in their MCP log
+        print(f"veilkeep-mcp: {exc}", file=sys.stderr)  # apps show this in their MCP log
         raise SystemExit(1) from None
     build(work=work, overrides=overrides).run()
 
 
+def legacy_main() -> None:
+    """The old `persona-mcp` command, kept for one release so existing app configs keep working."""
+    print("veilkeep-mcp: `persona-mcp` is now `veilkeep-mcp`; run `veilkeep connect <app>` again.", file=sys.stderr)
+    main()
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="persona-mcp", description=__doc__)
+    parser = argparse.ArgumentParser(prog="veilkeep-mcp", description=__doc__)
     parser.add_argument("--work", action="store_true", help="hide private topics")
     parser.add_argument("--client", help=argparse.SUPPRESS)  # removed; see below
     for option in ("--data-dir", "--vault-dir", "--state-dir", "--config"):
         parser.add_argument(option)
     args = parser.parse_args()
     if args.client:
-        print("persona-mcp: --client is no longer supported. Run `persona connect <app>` again.", file=sys.stderr)
+        print("veilkeep-mcp: --client is no longer supported. Run `veilkeep connect <app>` again.", file=sys.stderr)
         raise SystemExit(1)
     overrides = {"data_dir": args.data_dir, "vault_dir": args.vault_dir, "state_dir": args.state_dir, "config_file": args.config}
     main_with(overrides, work=args.work)

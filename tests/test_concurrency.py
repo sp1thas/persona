@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from persona import api, store
+from veilkeep import api, store
 
 PER_WORKER = 100
 
@@ -60,6 +60,6 @@ def test_failed_write_leaves_no_temp_file(tmp_path, monkeypatch):
 def test_lock_times_out_with_a_clear_error(tmp_path):
     state = tmp_path / "state"
     with store.write_lock(state):
-        with pytest.raises(store.PersonaError, match="another persona write"):
+        with pytest.raises(store.VeilkeepError, match="another veilkeep write"):
             with store.write_lock(state, timeout=0.2):
                 pass

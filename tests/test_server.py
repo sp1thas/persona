@@ -1,7 +1,7 @@
 import asyncio
 import json
 
-from persona import server
+from veilkeep import server
 
 
 def call(mcp, tool, **kwargs):

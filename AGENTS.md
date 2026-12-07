@@ -1,4 +1,4 @@
-# persona: agent guide for working on this repo
+# Veilkeep: agent guide for working on this repo
 
 Code for a vendor-agnostic, pseudonymized personal context. This repo contains **code
 only**. Real personal data lives in folders configured per device and must never be read,
@@ -6,11 +6,11 @@ copied or committed here.
 
 ## Layout
 
-- `src/persona/api.py`: the four operations (read, remember, correct, write_for_real)
-- `src/persona/server.py`: `persona-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
-- `src/persona/cli.py`: `persona init | connect | check | serve | migrate`, one module per command
-- `src/persona/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution
-- `src/persona/templates/`: `core.md`, topic templates, `.stignore`
+- `src/veilkeep/api.py`: the four operations (read, remember, correct, write_for_real)
+- `src/veilkeep/server.py`: `veilkeep-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
+- `src/veilkeep/cli.py`: `veilkeep init | connect | check | serve | migrate`, one module per command
+- `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution
+- `src/veilkeep/templates/`: `core.md`, topic templates, `.stignore`
 - `examples/`: a **fake** persona used by tests and `just demo`
 - `docs/`: setup, how it works, security
 
