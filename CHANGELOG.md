@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - Dependabot for uv and GitHub Actions; issue forms and a pull request template.
 - ruff and mypy configuration; dev dependencies `ruff`, `mypy`, `types-pyyaml`.
 
+### Fixed
+- Private files are created owner-only from the start: the vault, outbox files, config file and `access.jsonl` get mode `600` and their folders `700`, closing a window where they briefly had umask permissions.
+- File I/O uses UTF-8 explicitly, so non-ASCII text is no longer mangled on Windows.
+- `persona check` no longer reports false "readable by other users" problems on Windows.
+
 ### Changed
 - Renamed the project from persona to **Veilkeep**: Python package `veilkeep`, commands `veilkeep` and `veilkeep-mcp`, environment variables `VEILKEEP_*`, default folders `~/.config/veilkeep` and `~/.local/state/veilkeep`, and the MCP server name `veilkeep`. The MCP tool names (`read_persona`, `remember`, `correct`, `write_for_real`) are unchanged.
 - Existing installs keep working for one release: the `persona` and `persona-mcp` commands (with a deprecation note), the `PERSONA_*` variables and the old default folders are still honoured, and `veilkeep connect <app>` replaces the old `persona` registration. They will be removed in a later release.

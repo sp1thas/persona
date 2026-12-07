@@ -50,5 +50,5 @@ def init(paths: Paths, topics: list[str] | None = None) -> list[str]:
         _write_new(paths.vault_dir / ".stignore", (TEMPLATES / "stignore").read_text(encoding="utf-8"), created)
         _write_new(paths.vault_dir / NO_INDEX, "", created)
 
-    paths.state_dir.mkdir(parents=True, exist_ok=True)
+    store.ensure_private_dir(paths.state_dir)
     return created
