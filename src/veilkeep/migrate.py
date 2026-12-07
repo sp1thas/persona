@@ -1,4 +1,4 @@
-"""`persona migrate`: convert the first (v1) data layout to the current one.
+"""`veilkeep migrate`: convert the first (v1) data layout to the current one.
 
 v1: core.md + modules/*.md (front-matter: module, description, covers, sensitivity,
 updated), policy.yaml, inbox/, changelog/.
@@ -17,10 +17,10 @@ from datetime import datetime
 
 import yaml
 
-from persona import check, store
-from persona.config import Paths
-from persona.store import CORE, Topic
-from persona.vault import Vault
+from veilkeep import check, store
+from veilkeep.config import Paths
+from veilkeep.store import CORE, Topic
+from veilkeep.vault import Vault
 
 V1_INBOX_ENTRY = re.compile(r"^- \[[0-9a-f]{8}\] \S+ client=\S+ module=(?P<module>\S+) :: (?P<text>.*)$")
 
@@ -89,7 +89,7 @@ def migrate(paths: Paths) -> dict:
                 text, _ = vault.tokenize(match.group("text"))
                 try:
                     topic.body = store.add_fact(topic.body, store.TO_REVIEW, text)
-                except store.PersonaError:
+                except store.VeilkeepError:
                     continue  # duplicate
                 store.save(topic)
                 moved += 1

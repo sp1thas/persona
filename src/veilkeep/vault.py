@@ -16,13 +16,13 @@ from pathlib import Path
 
 import yaml
 
-from persona.store import PersonaError, atomic_write
+from veilkeep.store import VeilkeepError, atomic_write
 
 TOKEN = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
 TOKEN_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # Values shorter than this collide with ordinary words too often to replace automatically.
 MIN_VALUE_LEN = 3
-HEADER = "# persona vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.\n"
+HEADER = "# veilkeep vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.\n"
 
 
 def _norm(value: str) -> str:
@@ -37,7 +37,7 @@ def tokens_in(text: str) -> set[str]:
 def token_name(raw: str) -> str:
     name = re.sub(r"[^A-Z0-9]+", "_", raw.strip().strip("{}").upper()).strip("_")
     if not TOKEN_NAME.match(name):
-        raise PersonaError(f"invalid token name {raw!r} (use a role like PARTNER or CITY_HOME)")
+        raise VeilkeepError(f"invalid token name {raw!r} (use a role like PARTNER or CITY_HOME)")
     return name
 
 
@@ -49,7 +49,7 @@ class Vault:
         if path is not None and path.exists():
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
             if not isinstance(data, dict):
-                raise PersonaError(f"{path} must be a mapping of TOKEN -> value")
+                raise VeilkeepError(f"{path} must be a mapping of TOKEN -> value")
             self._raw = data
             for name, entry in data.items():
                 value = entry.get("value", "") if isinstance(entry, dict) else entry
@@ -66,21 +66,21 @@ class Vault:
     def add(self, token: str, value: str) -> bool:
         """Store a new name. Returns False when the value is already stored (under any token)."""
         if not self.configured:
-            raise PersonaError("no vault_dir configured, so new names can't be stored")
+            raise VeilkeepError("no vault_dir configured, so new names can't be stored")
         value = " ".join(value.split())
         if not value:
-            raise PersonaError(f"empty value for {{{{{token}}}}}")
+            raise VeilkeepError(f"empty value for {{{{{token}}}}}")
         if self.match(value):
             return False
         if token in self.values:
-            raise PersonaError(f"{{{{{token}}}}} already stands for someone or something else; pick another name")
+            raise VeilkeepError(f"{{{{{token}}}}} already stands for someone or something else; pick another name")
         self.values[token] = value
         self._raw[token] = value
         return True
 
     def save(self) -> None:
         if self.path is None:
-            raise PersonaError("no vault_dir configured")
+            raise VeilkeepError("no vault_dir configured")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(self.path.parent, 0o700)
         body = yaml.safe_dump(self._raw, sort_keys=True, allow_unicode=True) if self._raw else "{}\n"

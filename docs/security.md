@@ -1,6 +1,6 @@
 # Security and privacy
 
-persona reduces how much of your real identity is stored with and re-sent to AI apps,
+Veilkeep reduces how much of your real identity is stored with and re-sent to AI apps,
 and keeps private topics away from work tools. It is **pseudonymization, not
 anonymization**: a detailed profile can still point to you through combinations of
 facts, even without names.
@@ -9,10 +9,10 @@ facts, even without names.
 
 | Risk | How |
 |---|---|
-| Known real names stored in topic files | Every save replaces them with placeholders; `persona check` finds hand-typed ones, `--fix` replaces them |
+| Known real names stored in topic files | Every save replaces them with placeholders; `veilkeep check` finds hand-typed ones, `--fix` replaces them |
 | Real names re-sent to models later | Apps read placeholders; real values are filled in on your machine by `write_for_real`, which returns only a location |
 | Work tools seeing private topics | Apps connected with `--work` can't read or write private topics |
-| A model switching itself to personal mode | The mode is set in the app's config by `persona connect`, not by anything the model says |
+| A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
 | Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device |
 | Personal data committed to this repo | Data folders can't be inside a git repo; the pre-commit hook blocks real vault values |
 | Half-written files spreading through sync | Every write goes to a temp file first, then is renamed |
@@ -42,6 +42,6 @@ facts, even without names.
 
 1. Turn on full-disk encryption on every device that syncs the vault.
 2. Connect work tools with `--work`.
-3. Run `persona check` weekly, or after editing files by hand.
+3. Run `veilkeep check` weekly, or after editing files by hand.
 4. Turn off apps' own memory features for personal topics, so facts live in one place.
 5. Look at `state/access.jsonl` occasionally.

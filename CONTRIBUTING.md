@@ -7,8 +7,8 @@ Thanks for helping. Please read this page and [CODE_OF_CONDUCT.md](CODE_OF_CONDU
 Requirements: Python 3.11 or newer, [uv](https://docs.astral.sh/uv/) and [just](https://github.com/casey/just).
 
 ```bash
-git clone https://github.com/sp1thas/persona
-cd persona
+git clone https://github.com/sp1thas/veilkeep
+cd veilkeep
 just setup      # editable install and the pre-commit guard
 just test       # pytest
 ```
@@ -36,4 +36,4 @@ Pull requests that break these will be asked to change.
 
 ## Good first contributions
 
-Tests for untested modules (`cli`, `connect`, `scaffold`, `guard`), tokenisation edge cases, documentation fixes, and support for more AI apps in `persona connect`.
+Tests for untested modules (`cli`, `connect`, `scaffold`, `guard`), tokenisation edge cases, documentation fixes, and support for more AI apps in `veilkeep connect`.

@@ -1,9 +1,9 @@
 """persona: one personal context for all your AI apps.
 
-  persona init --data-dir PATH --vault-dir PATH   set up (safe to re-run)
-  persona connect APP [--work]                    connect claude-code, claude-desktop, cursor or codex
-  persona check [--fix]                           find real names in files, conflicts, loose ends
-  persona serve [--work]                          run the MCP server (what apps launch)
+  veilkeep init --data-dir PATH --vault-dir PATH   set up (safe to re-run)
+  veilkeep connect APP [--work]                    connect claude-code, claude-desktop, cursor or codex
+  veilkeep check [--fix]                           find real names in files, conflicts, loose ends
+  veilkeep serve [--work]                          run the MCP server (what apps launch)
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ import json
 import sys
 from typing import Any
 
-from persona import check, config, connect, migrate, scaffold, server
-from persona.store import PersonaError
+from veilkeep import check, config, connect, migrate, scaffold, server
+from veilkeep.store import VeilkeepError
 
 
 def _paths(args, *, require_existing: bool = True) -> config.Paths:
@@ -57,8 +57,8 @@ def cmd_init(args):
     print(f"Config: {paths.config_file}")
     print(f"Created {len(created)} file(s)." if created else "Nothing to create; everything was already there.")
     if migrate.needs_migration(paths):
-        print("Old-format data found: run `persona migrate`.")
-    print("Next: persona connect claude-code   (or claude-desktop, cursor --work, codex)")
+        print("Old-format data found: run `veilkeep migrate`.")
+    print("Next: veilkeep connect claude-code   (or claude-desktop, cursor --work, codex)")
 
 
 def cmd_connect(args):
@@ -109,7 +109,7 @@ def add_path_options(parser: argparse.ArgumentParser, *, nested: bool = False) -
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="persona", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(prog="veilkeep", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     add_path_options(parser)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -127,11 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--fix", action="store_true", help="replace known real names with their tokens")
     p.set_defaults(func=cmd_check)
 
-    p = sub.add_parser("serve", help="run the MCP server on stdio (same as persona-mcp)")
+    p = sub.add_parser("serve", help="run the MCP server on stdio (same as veilkeep-mcp)")
     p.add_argument("--work", action="store_true", help="hide private topics")
     p.set_defaults(func=cmd_serve)
 
-    p = sub.add_parser("migrate", help="convert data from the first persona format")
+    p = sub.add_parser("migrate", help="convert data from the first format")
     p.set_defaults(func=cmd_migrate)
 
     for child in sub.choices.values():
@@ -139,11 +139,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def legacy_main(argv: list[str] | None = None) -> None:
+    """The old `persona` command, kept for one release."""
+    print("note: `persona` is now `veilkeep`; the old command will be removed in a later release.", file=sys.stderr)
+    main(argv)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     try:
         args.func(args)
-    except (config.ConfigError, PersonaError, ValueError, RuntimeError) as exc:
+    except (config.ConfigError, VeilkeepError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
 
