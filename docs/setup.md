@@ -124,9 +124,14 @@ work there.
 
 ## 4. Fill it in
 
-Start a chat in a connected personal app and say:
+Start a chat in a connected personal app and pick the **interview** prompt from its prompt
+or slash-command menu (in Claude Code: `/mcp__veilkeep__interview`, optionally with a topic
+such as `family`). Apps without prompt support work just as well if you say:
 
 > Interview me to fill in my persona. A few questions at a time, one topic at a time.
+
+The app asks questions topic by topic and saves your answers with `remember`; real names go
+to the vault behind placeholders. A work app's interview covers public topics only.
 
 Or just mention things as they come up: "remember that…".
 
