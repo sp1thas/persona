@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - Release workflow: a signed `v*` tag builds, smoke-tests and attests the package and publishes it to PyPI through trusted publishing (no stored token), then creates the GitHub release. See RELEASING.md. Install docs now use `uv tool install veilkeep`, `uvx` and `pipx`; `just` is only a development convenience.
+- `veilkeep init` without folders asks for them in a terminal, with defaults `~/veilkeep/data` and `~/veilkeep/vault`; pressing Enter at every question completes the setup. Without a terminal, or with `--yes` / `-y`, it uses the defaults without asking. Once folders are configured, re-running asks nothing. The existing checks (separate folders, outside any git repository) still apply.
 - Data format version marker: topic front-matter and `tokens.yaml` carry `format: 2`, added on every write. Files without it load as format 2, so existing data needs no action. Files in a newer format are refused with a clear "upgrade veilkeep" message by the MCP tools, `check`, `migrate` and the leak guard; older ones point to `veilkeep migrate`. `migrate` is now a framework of ordered steps (format N to N+1) with a backup first; the first-layout conversion is step 1 to 2. Documented in `docs/format.md`.
 - Tokenisation edge-case tests (overlaps, values under the minimum length, Unicode, regex-special characters) and a benchmark corpus (`tests/data/tokenisation_corpus.yaml`) whose score is printed in the CI run summary.
 - Candidate detection: `remember` and `correct` refuse a fact that still holds an untokenised name, email, phone number or IBAN, list the candidates and save nothing until the app tokenises them (`new_names`) or confirms them as written (`keep`).
@@ -25,6 +26,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - The clipboard is cleared 60 seconds after `write_for_real` fills it, only if it still holds that text. Set `VEILKEEP_CLIPBOARD_CLEAR_SECONDS` to change the delay, or `0` to turn it off.
 
 ### Fixed
+- `veilkeep connect` run through `uvx` registers `uvx --from veilkeep veilkeep-mcp` (or `veilkeep-work-mcp`) instead of an absolute path into uv's cache, which broke once the cache was cleaned. Persistent installs (tool, pipx, venv, editable) still register the absolute path of the binary next to the running CLI. The Codex config now escapes the command, so Windows paths are valid TOML.
+- The "data must live outside the code repo" check only applies when running from a source checkout (editable install); an installed wheel no longer derives a bogus repo root from site-packages.
 - `remember`'s `section` is reduced to one plain line (no newlines, `#` headings or markup, at most 60 characters), so an app can no longer inject headings into a topic file.
 - `veilkeep check` now also scans front-matter (for example a topic `description`) for real names, and `--fix` tokenises it.
 - Input limits with clear errors: facts and corrections up to 2,000 characters, `new_names` up to 20 entries with values up to 200 characters.
@@ -37,6 +40,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `persona check` no longer reports false "readable by other users" problems on Windows.
 
 ### Changed
+- One local folder is the default setup; Syncthing is optional. `init` and `check` no longer flag folders outside Syncthing; `init` mentions syncing once, as a tip.
 - Topic front-matter is written in block style (one key per line) instead of `{description: …, private: true}`.
 - Renamed the project from persona to **Veilkeep**: Python package `veilkeep`, commands `veilkeep` and `veilkeep-mcp`, environment variables `VEILKEEP_*`, default folders `~/.config/veilkeep` and `~/.local/state/veilkeep`, and the MCP server name `veilkeep`. The MCP tool names (`read_persona`, `remember`, `correct`, `write_for_real`) are unchanged.
 - Existing installs keep working for one release: the `persona` and `persona-mcp` commands (with a deprecation note), the `PERSONA_*` variables and the old default folders are still honoured, and `veilkeep connect <app>` replaces the old `persona` registration. They will be removed in a later release.

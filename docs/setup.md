@@ -24,19 +24,34 @@ Two folders, both **outside any git repository** and not inside each other:
 | vault | `tokens.yaml`: the real values behind placeholders, **in plaintext** |
 
 ```bash
-veilkeep init --data-dir ~/sync/veilkeep/data --vault-dir ~/sync/veilkeep/vault
+veilkeep init
 ```
+
+`init` asks for both folders. Press Enter to accept the defaults, `~/veilkeep/data` and
+`~/veilkeep/vault`; one local folder is all you need to start. To choose other folders
+without being asked, pass them:
+
+```bash
+veilkeep init --data-dir ~/somewhere/data --vault-dir ~/somewhere/vault
+```
+
+Without a terminal (a script, CI), or with `--yes` / `-y`, `init` uses the defaults
+without asking. Once folders are configured, re-running `init` uses them and asks nothing.
+The same checks apply to typed answers: both folders outside any git repository and
+neither inside the other; nothing is saved if a check fails.
 
 This saves the paths to `~/.config/veilkeep/config.toml` and creates the files: `core.md`,
 one file per topic template, and an empty vault readable only by you. It never overwrites
 anything. `--topics finance,family` limits which templates are created.
 
-### Syncthing
+### Syncing to other devices (optional)
 
-Share the folders in Syncthing. Two ways:
+Veilkeep works fine with a single local folder; nothing needs to sync. To use it on more
+than one device, sync both folders with a tool you trust. Syncthing works well (it is
+peer-to-peer, so no cloud holds your plaintext vault). Two ways to share them:
 - **Recommended:** `data` and `vault` as two Syncthing folders, so the vault can go to
   fewer devices.
-- **Simpler:** the parent folder (`~/sync/veilkeep`) as one Syncthing folder.
+- **Simpler:** the parent folder (`~/veilkeep`) as one Syncthing folder.
 
 Also:
 - Add NAS or server devices as **untrusted (encrypted)** so they only store ciphertext.
@@ -72,6 +87,13 @@ veilkeep connect codex --work
 
 Add `--dry-run` to see the change first. Run `connect` again to switch an app between
 personal and work mode.
+
+What `connect` registers depends on how Veilkeep is installed:
+
+| Install | Registered command |
+|---|---|
+| `just setup`, `uv tool install veilkeep`, `pipx`, a virtualenv | The absolute path of `veilkeep-mcp` (or `veilkeep-work-mcp`), so GUI apps that don't see your shell `PATH` can start it |
+| `uvx veilkeep connect …` (a throwaway environment in uv's cache) | `uvx --from veilkeep veilkeep-mcp` (or `veilkeep-work-mcp`), with the absolute path of `uvx`. The cache path itself would break when the cache is cleaned; uvx rebuilds it on demand instead |
 
 Restart Claude Desktop or Cursor afterwards. Apps receive the usage rules from the server
 itself, so there are no instruction files to install.
@@ -119,21 +141,22 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 `~/.claude/settings.json`, using your vault path:
 
 ```json
-{ "permissions": { "deny": ["Read(~/sync/veilkeep/vault/**)"] } }
+{ "permissions": { "deny": ["Read(~/veilkeep/vault/**)"] } }
 ```
 
 ## Another device
 
-1. Share the folders to it in Syncthing.
+1. Share the folders to it (for example in Syncthing).
 2. Install it there: `uv tool install veilkeep`.
-3. Run `veilkeep init --data-dir … --vault-dir …` with this device's paths.
+3. Run `veilkeep init` and give this device's paths (or accept the defaults if the folders
+   arrive at `~/veilkeep/data` and `~/veilkeep/vault`).
 4. Run `veilkeep connect` for each app.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `No data dir configured` | Run `veilkeep init --data-dir … --vault-dir …` |
+| `No data dir configured` | Run `veilkeep init` |
 | `… is inside a git repository` | Move the folder out; personal data must never be committed |
 | An app doesn't show Veilkeep | Restart the app. Then check its MCP log: Claude Desktop writes `~/Library/Logs/Claude/mcp-server-veilkeep.log` |
 | `--client is no longer supported` in an app's log | The app still has the old setup: run `veilkeep connect <app>` again |

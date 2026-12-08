@@ -13,13 +13,13 @@ replaced by placeholders like `{{PARTNER}}`.
   your machine, never sent back to a model.
 - **Private topics stay private.** Topics marked `private` (finance, family, health)
   are hidden from apps you connect in work mode.
-- **Your folder, your sync.** Plain files you can edit in any editor and sync with
-  Syncthing. This repo holds code only.
+- **Your folder, your sync.** Plain files in one local folder you can edit in any editor.
+  Syncing them to other devices (for example with Syncthing) is optional. This repo holds code only.
 
 ```text
-  Claude Code ────┐                    ┌─ data/   core.md, topics/*.md          (synced)
+  Claude Code ────┐                    ┌─ data/   core.md, topics/*.md          (local; sync optional)
   Claude Desktop ─┼── veilkeep-mcp ─────┤
-  Cursor --work ──┘   (4 tools)        └─ vault/  tokens.yaml: {{X}} → real value (synced, plaintext)
+  Cursor --work ──┘   (4 tools)        └─ vault/  tokens.yaml: {{X}} → real value (plaintext)
 ```
 
 ## Setup (5 minutes)
@@ -41,8 +41,12 @@ pipx install veilkeep
 ```
 
 ```bash
-veilkeep init --data-dir ~/sync/veilkeep/data --vault-dir ~/sync/veilkeep/vault
+veilkeep init
 ```
+
+`init` asks where to keep your files; press Enter to accept `~/veilkeep/data` and
+`~/veilkeep/vault`. Add `--yes` to skip the questions, or pass `--data-dir` and
+`--vault-dir` to choose other folders.
 
 Then connect your apps. Each command does the whole registration:
 
@@ -80,13 +84,13 @@ veilkeep check
 ```
 
 It reports real names typed by hand (`veilkeep check --fix` replaces them),
-Syncthing conflicts, and facts waiting in "To review" sections.
+sync conflicts (if you use Syncthing), and facts waiting in "To review" sections.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `veilkeep init [--data-dir …] [--vault-dir …] [--topics a,b]` | Save folder paths and create missing files. Safe to re-run |
+| `veilkeep init [-y] [--data-dir …] [--vault-dir …] [--topics a,b]` | Ask for (or default) folder paths, save them and create missing files. Safe to re-run |
 | `veilkeep connect <app> [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor` or `codex` |
 | `veilkeep check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
 | `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
@@ -103,7 +107,7 @@ Syncthing conflicts, and facts waiting in "To review" sections.
 
 ## Documentation
 
-- [docs/setup.md](docs/setup.md): setup in detail, Syncthing, each app, another device, troubleshooting
+- [docs/setup.md](docs/setup.md): setup in detail, optional Syncthing, each app, another device, troubleshooting
 - [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
 - [docs/format.md](docs/format.md): data format versions and migrations
 - [docs/security.md](docs/security.md): what is protected and what isn't

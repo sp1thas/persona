@@ -1,12 +1,13 @@
 """`veilkeep connect <app>`: register veilkeep-mcp with an app in one step.
 
 Edits the app's own MCP config (a `.bak` copy is kept) or, for Claude Code, runs
-`claude mcp add`. `--work` registers `veilkeep-mcp --work`: private topics hidden.
+`claude mcp add`. `--work` registers `veilkeep-work-mcp`: private topics hidden.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -24,19 +25,66 @@ APPS = {
 }
 
 
-def server_command(work: bool = False) -> str:
-    """Absolute path, so GUI apps that don't see your shell PATH can start it.
+PACKAGE = "veilkeep"  # the name on PyPI
+
+
+def _uv_cache_dir() -> Path:
+    """Where uv keeps its cache, which is also where `uvx` builds its throwaway environments."""
+    if os.environ.get("UV_CACHE_DIR"):
+        return Path(os.environ["UV_CACHE_DIR"]).expanduser()
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(base) / "uv" / "cache"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "uv"
+
+
+def _is_within(child: Path, parent: Path) -> bool:
+    try:
+        child.resolve().relative_to(parent.resolve())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def is_ephemeral_install() -> bool:
+    """True when running from a throwaway environment, such as one `uvx veilkeep` built in uv's cache.
+
+    Its binaries disappear when the cache is cleaned (`uv cache clean`/`prune`, or a newer
+    version), so an absolute path to them must never be registered with an app. Persistent
+    installs (`uv tool install`, `pipx`, a venv, an editable checkout) live elsewhere.
+    """
+    prefix = Path(sys.prefix)
+    if _is_within(prefix, _uv_cache_dir()):
+        return True
+    # uv's cache layout, wherever the cache is: <cache>/archive-v0/<hash> or <cache>/builds-v0/<hash>.
+    return any(part in ("archive-v0", "builds-v0") for part in prefix.parts)
+
+
+def server_invocation(work: bool = False) -> tuple[str, list[str]]:
+    """The command and arguments an app should run to start the server.
+
+    - Persistent install: the absolute path of `veilkeep-mcp`, so GUI apps that don't see
+      your shell PATH can start it.
+    - Ephemeral install (`uvx`): `uvx --from veilkeep veilkeep-mcp`, which keeps working after
+      uv's cache is cleared because uvx rebuilds the environment on demand.
 
     Work apps get their own command, `veilkeep-work-mcp`: a server that is work mode by
     construction (no flag to drop), and that never keeps private topics or vault entries.
     """
     name = "veilkeep-work-mcp" if work else "veilkeep-mcp"
+    if is_ephemeral_install():
+        return shutil.which("uvx") or "uvx", ["--from", PACKAGE, name]
     sibling = Path(sys.executable).parent / name  # same install as the running CLI
-    return shutil.which(name) or (str(sibling) if sibling.exists() else name)
+    for candidate in (sibling, sibling.with_suffix(".exe")):
+        if candidate.exists():
+            return str(candidate), []
+    return shutil.which(name) or name, []
 
 
-def _args(work: bool) -> list[str]:
-    return []
+def server_command(work: bool = False) -> list[str]:
+    """The full command line, `[command, *args]`."""
+    command, args = server_invocation(work)
+    return [command, *args]
 
 
 def _json_config(path: Path, work: bool, dry_run: bool) -> str:
@@ -45,7 +93,8 @@ def _json_config(path: Path, work: bool, dry_run: bool) -> str:
     legacy = servers.get(LEGACY_NAME)
     if isinstance(legacy, dict) and "persona-mcp" in str(legacy.get("command", "")):
         del servers[LEGACY_NAME]  # the entry from before the rename; replaced by "veilkeep"
-    servers[NAME] = {"command": server_command(work), "args": _args(work)}
+    command, args = server_invocation(work)
+    servers[NAME] = {"command": command, "args": args}
     text = json.dumps(config, indent=2) + "\n"
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +110,9 @@ def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
     for name in (NAME, LEGACY_NAME):
         text = re.sub(rf"(?ms)^\[mcp_servers\.{name}\]\n.*?(?=^\[|\Z)", "", text)
     text = text.rstrip()
-    block = f'[mcp_servers.{NAME}]\ncommand = "{server_command(work)}"\nargs = {json.dumps(_args(work))}\n'
+    command, args = server_invocation(work)
+    # json.dumps writes valid TOML basic strings (Windows backslashes are escaped).
+    block = f"[mcp_servers.{NAME}]\ncommand = {json.dumps(command)}\nargs = {json.dumps(args)}\n"
     text = (text + "\n\n" if text else "") + block
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +123,7 @@ def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
 
 
 def _claude_code(work: bool, dry_run: bool) -> str:
-    add = ["claude", "mcp", "add", NAME, "-s", "user", "--", server_command(work), *_args(work)]
+    add = ["claude", "mcp", "add", NAME, "-s", "user", "--", *server_command(work)]
     if dry_run:
         return "Would run: " + " ".join(add)
     if not shutil.which("claude"):

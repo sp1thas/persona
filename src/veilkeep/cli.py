@@ -1,6 +1,6 @@
 """persona: one personal context for all your AI apps.
 
-  veilkeep init --data-dir PATH --vault-dir PATH   set up (safe to re-run)
+  veilkeep init [-y] [--data-dir PATH --vault-dir PATH]  set up (asks for folders; safe to re-run)
   veilkeep connect APP [--work]                    connect claude-code, claude-desktop, cursor or codex
   veilkeep check [--fix]                           find real names in files, conflicts, loose ends
   veilkeep serve [--work]                          run the MCP server (what apps launch)
@@ -29,15 +29,43 @@ def _paths(args, *, require_existing: bool = True) -> config.Paths:
 
 def _where(paths: config.Paths) -> str:
     def line(label, path):
-        if path is None:
-            return f"{label}: (not set)"
-        synced = "" if config.in_syncthing(path) else "  (not inside a Syncthing folder)"
-        return f"{label}: {path}{synced}"
+        return f"{label}: {path if path is not None else '(not set)'}"
 
     return "\n".join([line("Data ", paths.data_dir), line("Vault", paths.vault_dir), f"State: {paths.state_dir}"])
 
 
+# Suggested by `init` only; config resolution itself has no default data folder.
+DEFAULT_DATA_DIR = "~/veilkeep/data"
+DEFAULT_VAULT_DIR = "~/veilkeep/vault"
+SYNC_TIP = "Tip: to use Veilkeep on more devices, sync both folders (Syncthing works well); see docs/setup.md."
+
+
+def _already_configured(args) -> bool:
+    cfg = config.read_config(config.config_path(args.config))
+    return bool(config._env(config.ENV_DATA) or cfg.get("data_dir"))
+
+
+def _ask(label: str, default: str) -> str:
+    try:
+        answer = input(f"{label} [{default}]: ").strip()
+    except EOFError:
+        answer = ""
+    return answer or default
+
+
+def _choose_folders(args) -> None:
+    """Fill in data and vault folders on a first run: ask in a terminal, else take the defaults."""
+    if args.yes or not sys.stdin.isatty():
+        args.data_dir, args.vault_dir = DEFAULT_DATA_DIR, DEFAULT_VAULT_DIR
+        return
+    print("Where should Veilkeep keep your files? Press Enter to accept a default.")
+    args.data_dir = _ask("Data folder (core.md and topics)", DEFAULT_DATA_DIR)
+    args.vault_dir = _ask("Vault folder (real values behind placeholders)", DEFAULT_VAULT_DIR)
+
+
 def cmd_init(args):
+    if not (args.data_dir or args.vault_dir or args.state_dir) and not _already_configured(args):
+        _choose_folders(args)
     if args.data_dir or args.vault_dir or args.state_dir:
         # Validate everything before saving anything.
         for key in ("data_dir", "vault_dir"):
@@ -56,6 +84,8 @@ def cmd_init(args):
     print(_where(paths))
     print(f"Config: {paths.config_file}")
     print(f"Created {len(created)} file(s)." if created else "Nothing to create; everything was already there.")
+    if not any(p and config.in_syncthing(p) for p in (paths.data_dir, paths.vault_dir)):
+        print(SYNC_TIP)
     if migrate.needs_migration(paths):
         print("Old-format data found: run `veilkeep migrate`.")
     print("Next: veilkeep connect claude-code   (or claude-desktop, cursor --work, codex)")
@@ -115,6 +145,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("init", help="set up folders and save their paths (safe to re-run)")
     p.add_argument("--topics", help=f"comma-separated topic templates (default: all of {', '.join(scaffold.topic_templates())})")
+    p.add_argument("-y", "--yes", action="store_true",
+                   help=f"don't ask; use {DEFAULT_DATA_DIR} and {DEFAULT_VAULT_DIR} unless folders are given or configured")
     p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("connect", help="connect an app")
