@@ -31,6 +31,11 @@ Re-render or try the demo yourself: [demo/](demo/).
 
 Install with [uv](https://docs.astral.sh/uv/) (recommended):
 
+> **Not on PyPI yet.** Until the first PyPI release, install from GitHub instead:
+> `uv tool install git+https://github.com/sp1thas/veilkeep` (or the same URL with `pipx install`).
+> Avoid `uvx` for now: `connect` registers `uvx --from veilkeep …`, which needs the PyPI package.
+
+
 ```bash
 uv tool install veilkeep
 ```
@@ -140,6 +145,8 @@ The full documentation is published at **<https://sp1thas.github.io/veilkeep/>**
 - [docs/format.md](docs/format.md): data format versions and migrations
 - [docs/what-the-vendor-sees.md](docs/what-the-vendor-sees.md): what you type, what is stored and what the AI vendor receives, side by side
 - [docs/security.md](docs/security.md): what is protected and what isn't
+- [docs/comparison.md](docs/comparison.md): how Veilkeep compares with other memory tools for AI apps (as of 2026-12, with sources)
+- [docs/limits.md](docs/limits.md): honest limits: placeholders hide names, not context, and the AI vendor sees what you type
 - [docs/upgrading.md](docs/upgrading.md): upgrading from 0.1 / persona
 
 ## Development

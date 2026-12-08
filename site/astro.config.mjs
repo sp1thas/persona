@@ -28,6 +28,8 @@ export default defineConfig({
             { label: 'Data format', slug: 'format' },
             { label: 'Security and privacy', slug: 'security' },
             { label: 'What the vendor sees', slug: 'what-the-vendor-sees' },
+            { label: 'Honest limits', slug: 'limits' },
+            { label: 'Comparison', slug: 'comparison' },
           ],
         },
       ],

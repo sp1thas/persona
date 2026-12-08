@@ -2,6 +2,10 @@
 
 ## 1. Install
 
+> **Not on PyPI yet.** Until the first PyPI release, install from GitHub instead:
+> `uv tool install git+https://github.com/sp1thas/veilkeep` (or the same URL with `pipx install`).
+> Avoid `uvx` for now: `connect` registers `uvx --from veilkeep …`, which needs the PyPI package.
+
 ```bash
 uv tool install veilkeep
 ```
