@@ -21,7 +21,7 @@ just test       # pytest (includes the tokenisation benchmark; add cases to test
 - Branch from `main`; do not push to `main` directly.
 - Add or update tests for behaviour changes, and update `docs/` in the same change.
 - Add an entry under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
-- `just test` must pass before you open the pull request.
+- `just test` must pass before you open the pull request. CI also enforces a coverage floor (`uv run pytest --cov` shows the report).
 
 ## Rules that are not negotiable
 
