@@ -14,13 +14,12 @@ from veilkeep import connect
 
 @pytest.fixture
 def targets(tmp_path, monkeypatch):
-    desktop = tmp_path / "claude" / "claude_desktop_config.json"
-    cursor = tmp_path / "cursor" / "mcp.json"
-    codex = tmp_path / "codex" / "config.toml"
-    monkeypatch.setitem(connect.APPS, "claude-desktop", desktop)
-    monkeypatch.setitem(connect.APPS, "cursor", cursor)
-    monkeypatch.setitem(connect.APPS, "codex", codex)
-    return {"claude-desktop": desktop, "cursor": cursor, "codex": codex}
+    """Every app's config under a temp home (never the real one)."""
+    home = tmp_path / "home"
+    paths = connect.app_paths(home=home, environ={})
+    for app, path in paths.items():
+        monkeypatch.setitem(connect.APPS, app, path)
+    return paths
 
 
 def test_unknown_app_is_rejected():
@@ -209,3 +208,143 @@ def test_uvx_registration_in_each_config_format(targets, tmp_path, monkeypatch):
     assert parsed["mcp_servers"]["veilkeep"] == {"command": "C:\\Users\\a\\uvx.exe", "args": ["--from", "veilkeep", "veilkeep-mcp"]}
     message = connect.connect("claude-code", dry_run=True)
     assert message.splitlines()[0].endswith("-- C:\\Users\\a\\uvx.exe --from veilkeep veilkeep-mcp")
+
+
+# --- every target, per OS ---------------------------------------------------------------
+
+JSON_TARGETS = {  # app -> (servers key, extra fields)
+    "claude-desktop": ("mcpServers", {}),
+    "cursor": ("mcpServers", {}),
+    "windsurf": ("mcpServers", {}),
+    "gemini": ("mcpServers", {}),
+    "vscode": ("servers", {"type": "stdio"}),
+    "zed": ("context_servers", {"source": "custom"}),
+}
+
+
+def test_every_app_has_a_format_and_a_path():
+    assert set(connect.FORMATS) == set(connect.APPS)
+    assert set(connect.APPS) >= {"claude-code", "claude-desktop", "cursor", "windsurf", "zed", "vscode", "gemini", "codex"}
+
+
+@pytest.mark.parametrize(
+    ("platform", "env", "expected"),
+    [
+        ("darwin", {}, {
+            "claude-desktop": "Library/Application Support/Claude/claude_desktop_config.json",
+            "vscode": "Library/Application Support/Code/User/mcp.json",
+            "zed": ".config/zed/settings.json",
+        }),
+        ("linux", {}, {
+            "claude-desktop": ".config/Claude/claude_desktop_config.json",
+            "vscode": ".config/Code/User/mcp.json",
+            "zed": ".config/zed/settings.json",
+        }),
+        ("linux", {"XDG_CONFIG_HOME": "XDG"}, {
+            "claude-desktop": "XDG/Claude/claude_desktop_config.json",
+            "zed": "XDG/zed/settings.json",
+        }),
+        ("win32", {"APPDATA": "Roaming"}, {
+            "claude-desktop": "Roaming/Claude/claude_desktop_config.json",
+            "vscode": "Roaming/Code/User/mcp.json",
+            "zed": "Roaming/Zed/settings.json",
+        }),
+        ("win32", {}, {"claude-desktop": "AppData/Roaming/Claude/claude_desktop_config.json"}),
+    ],
+)
+def test_config_paths_per_os(tmp_path, platform, env, expected):
+    env = {k: str(tmp_path / v) for k, v in env.items()}
+    paths = connect.app_paths(home=tmp_path, platform=platform, environ=env)
+    for app, relative in expected.items():
+        assert paths[app] == tmp_path / relative, app
+    # The same on every OS, relative to the home folder.
+    assert paths["cursor"] == tmp_path / ".cursor" / "mcp.json"
+    assert paths["windsurf"] == tmp_path / ".codeium" / "windsurf" / "mcp_config.json"
+    assert paths["gemini"] == tmp_path / ".gemini" / "settings.json"
+    assert paths["codex"] == tmp_path / ".codex" / "config.toml"
+    assert paths["claude-code"] is None
+
+
+def test_codex_home_is_honoured(tmp_path):
+    paths = connect.app_paths(home=tmp_path, platform="linux", environ={"CODEX_HOME": str(tmp_path / "cx")})
+    assert paths["codex"] == tmp_path / "cx" / "config.toml"
+
+
+@pytest.mark.parametrize("app", sorted(JSON_TARGETS))
+def test_each_json_target_gets_its_entry_and_keeps_the_rest(targets, app):
+    key, extra = JSON_TARGETS[app]
+    path = targets[app]
+    path.parent.mkdir(parents=True)
+    original = {key: {"other": {"command": "x"}}, "theme": "dark"}
+    path.write_text(json.dumps(original), encoding="utf-8")
+    connect.connect(app, work=True)
+    config = json.loads(path.read_text(encoding="utf-8"))
+    entry = config[key]["veilkeep"]
+    assert {k: entry[k] for k in extra} == extra
+    assert PurePath(entry["command"]).stem.lower() == "veilkeep-work-mcp" or "veilkeep-work-mcp" in entry["args"]
+    assert config[key]["other"] == {"command": "x"} and config["theme"] == "dark"
+    assert json.loads(path.with_name(path.name + ".bak").read_text(encoding="utf-8")) == original
+    connect.connect(app)  # idempotent: still one entry, now personal
+    assert list(json.loads(path.read_text(encoding="utf-8"))[key]) == ["other", "veilkeep"]
+
+
+@pytest.mark.parametrize("app", ["vscode", "zed"])
+def test_jsonc_comments_and_trailing_commas_are_accepted(targets, app):
+    key, _ = JSON_TARGETS[app]
+    path = targets[app]
+    path.parent.mkdir(parents=True)
+    text = f'{{\n  // my settings\n  "url": "https://example.test/a//b", /* keep */\n  "{key}": {{}},\n}}\n'
+    path.write_text(text, encoding="utf-8")
+    message = connect.connect(app)
+    config = json.loads(path.read_text(encoding="utf-8"))
+    assert config["url"] == "https://example.test/a//b"  # "//" inside a string is not a comment
+    assert "veilkeep" in config[key]
+    assert "comments were dropped" in message
+    assert path.with_name(path.name + ".bak").read_text(encoding="utf-8") == text
+
+
+def test_invalid_json_is_refused_and_left_alone(targets):
+    path = targets["windsurf"]
+    path.parent.mkdir(parents=True)
+    path.write_text("{ not json", encoding="utf-8")
+    with pytest.raises(ValueError, match="not valid JSON"):
+        connect.connect("windsurf")
+    assert path.read_text(encoding="utf-8") == "{ not json"
+
+
+def test_a_non_object_servers_key_is_refused(targets):
+    path = targets["gemini"]
+    path.parent.mkdir(parents=True)
+    path.write_text('{"mcpServers": []}', encoding="utf-8")
+    with pytest.raises(ValueError, match="not a JSON object"):
+        connect.connect("gemini")
+
+
+def test_legacy_entry_is_replaced_in_vscode_too(targets):
+    path = targets["vscode"]
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"servers": {"persona": {"type": "stdio", "command": "/x/persona-mcp"}}}), encoding="utf-8")
+    connect.connect("vscode")
+    assert list(json.loads(path.read_text(encoding="utf-8"))["servers"]) == ["veilkeep"]
+
+
+def test_connect_all_connects_installed_apps_and_skips_the_rest(targets, monkeypatch):
+    monkeypatch.setattr(connect.shutil, "which", lambda name: None)  # no `claude` CLI
+    targets["cursor"].parent.mkdir(parents=True)
+    targets["zed"].parent.mkdir(parents=True)
+    targets["windsurf"].parent.mkdir(parents=True)
+    targets["windsurf"].write_text("{ broken", encoding="utf-8")
+    result = connect.connect_all(work=True)
+    assert [m.splitlines()[-1].split(" is connected to ")[1].split(" ")[0] for m in result["connected"]] == ["cursor", "zed"]
+    assert [f.split(":")[0] for f in result["failed"]] == ["windsurf"]
+    assert set(result["skipped"]) == {"claude-code", "claude-desktop", "gemini", "vscode", "codex"}
+    assert targets["cursor"].exists() and targets["zed"].exists()
+    assert not targets["gemini"].exists()  # never creates an app's folder
+
+
+def test_connect_all_dry_run_writes_nothing(targets, monkeypatch):
+    monkeypatch.setattr(connect.shutil, "which", lambda name: "/usr/bin/claude" if name == "claude" else None)
+    targets["codex"].parent.mkdir(parents=True)
+    result = connect.connect_all(dry_run=True)
+    assert len(result["connected"]) == 2 and result["connected"][0].startswith("Would run: claude mcp add")
+    assert not targets["codex"].exists()

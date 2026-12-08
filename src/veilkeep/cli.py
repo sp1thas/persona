@@ -1,7 +1,7 @@
 """persona: one personal context for all your AI apps.
 
   veilkeep init [-y] [--data-dir PATH --vault-dir PATH]  set up (asks for folders; safe to re-run)
-  veilkeep connect APP [--work]                    connect claude-code, claude-desktop, cursor or codex
+  veilkeep connect APP|--all [--work]              connect an AI app, or every installed one
   veilkeep check [--fix]                           find real names in files, conflicts, loose ends
   veilkeep serve [--work]                          run the MCP server (what apps launch)
 """
@@ -92,7 +92,19 @@ def cmd_init(args):
 
 
 def cmd_connect(args):
-    print(connect.connect(args.app, work=args.work, dry_run=args.dry_run))
+    if args.all == bool(args.app):
+        raise ValueError(f"name one app ({', '.join(connect.APPS)}) or pass --all")
+    if args.app:
+        print(connect.connect(args.app, work=args.work, dry_run=args.dry_run))
+        return
+    result = connect.connect_all(work=args.work, dry_run=args.dry_run)
+    print("\n\n".join(result["connected"]) if result["connected"] else "No app was connected.")
+    if result["skipped"]:
+        print(f"\nSkipped (not installed): {', '.join(result['skipped'])}")
+    for failure in result["failed"]:
+        print(f"error: {failure}", file=sys.stderr)
+    if result["failed"]:
+        raise SystemExit(1)
 
 
 def cmd_check(args):
@@ -149,8 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help=f"don't ask; use {DEFAULT_DATA_DIR} and {DEFAULT_VAULT_DIR} unless folders are given or configured")
     p.set_defaults(func=cmd_init)
 
-    p = sub.add_parser("connect", help="connect an app")
-    p.add_argument("app", choices=sorted(connect.APPS))
+    p = sub.add_parser("connect", help="connect an app, or every installed one with --all")
+    p.add_argument("app", nargs="?", choices=sorted(connect.APPS))
+    p.add_argument("--all", action="store_true", help="connect every app whose config folder exists")
     p.add_argument("--work", action="store_true", help="hide private topics from this app")
     p.add_argument("--dry-run", action="store_true", help="show what would change")
     p.set_defaults(func=cmd_connect)

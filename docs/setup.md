@@ -74,12 +74,30 @@ veilkeep connect cursor --work
 veilkeep connect codex --work
 ```
 
-| App | What `connect` changes |
-|---|---|
-| `claude-code` | Runs `claude mcp add veilkeep -s user …` |
-| `claude-desktop` | `~/Library/Application Support/Claude/claude_desktop_config.json` (backup: `.bak`) |
-| `cursor` | `~/.cursor/mcp.json` (backup: `.bak`) |
-| `codex` | `~/.codex/config.toml` (backup: `.bak`) |
+Or connect every app installed on this device in one go (apps whose config folder doesn't
+exist are skipped and listed):
+
+```bash
+veilkeep connect --all
+```
+
+Each app's config file, with a `.bak` copy of the previous version kept next to it:
+
+| App | Key | macOS | Linux | Windows |
+|---|---|---|---|---|
+| `claude-code` | | Runs `claude mcp add veilkeep -s user …` | same | same |
+| `claude-desktop` | `mcpServers` | `~/Library/Application Support/Claude/claude_desktop_config.json` | `~/.config/Claude/claude_desktop_config.json` | `%APPDATA%\Claude\claude_desktop_config.json` |
+| `cursor` | `mcpServers` | `~/.cursor/mcp.json` | same | `%USERPROFILE%\.cursor\mcp.json` |
+| `windsurf` | `mcpServers` | `~/.codeium/windsurf/mcp_config.json` | same | `%USERPROFILE%\.codeium\windsurf\mcp_config.json` |
+| `gemini` (Gemini CLI) | `mcpServers` | `~/.gemini/settings.json` | same | `%USERPROFILE%\.gemini\settings.json` |
+| `vscode` | `servers` | `~/Library/Application Support/Code/User/mcp.json` | `~/.config/Code/User/mcp.json` | `%APPDATA%\Code\User\mcp.json` |
+| `zed` | `context_servers` | `~/.config/zed/settings.json` | `~/.config/zed/settings.json` | `%APPDATA%\Zed\settings.json` |
+| `codex` | `[mcp_servers.veilkeep]` | `~/.codex/config.toml` (or `$CODEX_HOME`) | same | `%USERPROFILE%\.codex\config.toml` |
+
+On Linux, `$XDG_CONFIG_HOME` replaces `~/.config`. Only Veilkeep's own entry is added or
+replaced; other servers and settings are kept. VS Code and Zed allow comments in these
+files: `connect` reads them, but writes plain JSON, so the comments end up only in the
+`.bak` copy (it says so when that happens). A file that isn't valid JSON is left alone.
 
 Add `--dry-run` to see the change first. Run `connect` again to switch an app between
 personal and work mode.
@@ -91,7 +109,7 @@ What `connect` registers depends on how Veilkeep is installed:
 | `just setup`, `uv tool install veilkeep`, `pipx`, a virtualenv | The absolute path of `veilkeep-mcp` (or `veilkeep-work-mcp`), so GUI apps that don't see your shell `PATH` can start it |
 | `uvx veilkeep connect …` (a throwaway environment in uv's cache) | `uvx --from veilkeep veilkeep-mcp` (or `veilkeep-work-mcp`), with the absolute path of `uvx`. The cache path itself would break when the cache is cleaned; uvx rebuilds it on demand instead |
 
-Restart Claude Desktop or Cursor afterwards. Apps receive the usage rules from the server
+Restart the app afterwards (Claude Code picks it up in the next session). Apps receive the usage rules from the server
 itself, so there are no instruction files to install.
 
 **Any other MCP app:** register a stdio server with the command from

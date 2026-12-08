@@ -52,7 +52,9 @@ veilkeep connect claude-desktop
 veilkeep connect cursor --work
 ```
 
-`--work` registers `veilkeep-work-mcp`, a separate server that never holds private topics or vault values. Restart Claude Desktop or Cursor after
+Or `veilkeep connect --all` for every supported app installed here: Claude Code, Claude
+Desktop, Cursor, Windsurf, Zed, VS Code, Gemini CLI and Codex, on macOS, Linux and Windows.
+`--work` registers `veilkeep-work-mcp`, a separate server that never holds private topics or vault values. Restart the app after
 connecting.
 
 ## Daily use
@@ -81,7 +83,7 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 | Command | What it does |
 |---|---|
 | `veilkeep init [-y] [--data-dir …] [--vault-dir …] [--topics a,b]` | Ask for (or default) folder paths, save them and create missing files. Safe to re-run |
-| `veilkeep connect <app> [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor` or `codex` |
+| `veilkeep connect <app>\|--all [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor`, `windsurf`, `zed`, `vscode`, `gemini` or `codex`; `--all` connects every installed one |
 | `veilkeep check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
 | `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
 | `veilkeep migrate` | Upgrade data files to the current format (backup kept) |

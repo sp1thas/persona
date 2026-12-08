@@ -82,3 +82,25 @@ def test_path_options_work_before_or_after_the_command(capsys, paths):
 def test_legacy_persona_command_prints_a_notice(capsys, paths):
     cli.legacy_main(["migrate", "--data-dir", str(paths.data_dir)])
     assert "now `veilkeep`" in capsys.readouterr().err
+
+
+def test_connect_needs_an_app_or_all(capsys):
+    code, _, err = run(capsys, "connect")
+    assert code == 1 and "--all" in err
+    code, _, err = run(capsys, "connect", "cursor", "--all")
+    assert code == 1
+
+
+def test_connect_all_reports_skipped_and_failed(capsys, tmp_path, monkeypatch):
+    from veilkeep import connect
+
+    for app, path in connect.app_paths(home=tmp_path, environ={}).items():
+        monkeypatch.setitem(connect.APPS, app, path)
+    monkeypatch.setattr(connect.shutil, "which", lambda name: None)
+    code, out, _ = run(capsys, "connect", "--all", "--dry-run")
+    assert code == 0 and "No app was connected" in out and "Skipped (not installed): claude-code" in out
+    (tmp_path / ".gemini").mkdir()
+    (tmp_path / ".gemini" / "settings.json").write_text("[1]", encoding="utf-8")
+    (tmp_path / ".cursor").mkdir()
+    code, out, err = run(capsys, "connect", "--all")
+    assert code == 1 and "connected to cursor" in out and "error: gemini:" in err
