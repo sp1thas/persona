@@ -1,0 +1,47 @@
+# Tokenisation benchmark corpus. All values are made up.
+# `cases` must pass exactly. `known_gaps` are behaviour we know is imperfect: they are scored and
+# reported, never asserted, so a fix shows up as a better score.
+vault:
+  PARTNER: Anna
+  PARTNER_FULL: Anna Maria Example
+  PARTNER_FIRST_TWO: Anna Maria
+  CITY: Zürich
+  CITY_GR: Θεσσαλονίκη
+  STREET: 1 Example Street
+  PHONE: (555) 010-0000
+  LANG: C++
+  INITIALS: A.B. Sample
+  DOUBLE: Ana-Lou
+  PET: Rex
+cases:
+  - {text: "Anna lives in Zürich", expect: "{{PARTNER}} lives in {{CITY}}"}
+  - {text: "ANNA MARIA EXAMPLE signed", expect: "{{PARTNER_FULL}} signed"}
+  - {text: "Anna Maria Example, Anna Maria, Anna", expect: "{{PARTNER_FULL}}, {{PARTNER_FIRST_TWO}}, {{PARTNER}}"}
+  - {text: "Anna   Maria\nExample", expect: "{{PARTNER_FULL}}"}
+  - {text: "Annabel and Annalise", expect: "Annabel and Annalise"}
+  - {text: "Anna's car", expect: "{{PARTNER}}'s car"}
+  - {text: "(Anna) said \"Anna\"", expect: "({{PARTNER}}) said \"{{PARTNER}}\""}
+  - {text: "zurich and ZÜRICH", expect: "{{CITY}} and {{CITY}}"}
+  - {text: "Στη ΘΕΣΣΑΛΟΝΙΚΗ", expect: "Στη {{CITY_GR}}"}
+  - {text: "Lives at 1 Example Street.", expect: "Lives at {{STREET}}."}
+  - {text: "Lives at 11 Example Street", expect: "Lives at 11 Example Street"}
+  - {text: "Call (555) 010-0000 now", expect: "Call {{PHONE}} now"}
+  - {text: "I code in C++, C++11 and C++.", expect: "I code in {{LANG}}, C++11 and {{LANG}}."}
+  - {text: "By A.B. Sample or a.b. sample", expect: "By {{INITIALS}} or {{INITIALS}}"}
+  - {text: "Ana-Lou's hat", expect: "{{DOUBLE}}'s hat"}
+  - {text: "Ana and Lou", expect: "Ana and Lou"}
+  - {text: "Al met Rex", expect: "Al met {{PET}}"}
+  - {text: "Rexford and rex_1 and Rex.", expect: "Rexford and rex_1 and {{PET}}."}
+  - {text: "{{PARTNER}} walks Rex", expect: "{{PARTNER}} walks {{PET}}"}
+  - {text: "Nothing personal here", expect: "Nothing personal here"}
+  - {text: "", expect: ""}
+  - {text: "Anna's mother is Annas", expect: "{{PARTNER}}'s mother is Annas"}
+known_gaps:
+  - vault: {MONTH: May}
+    text: "We met in May. May I join?"
+    expect: "We met in {{MONTH}}. May I join?"
+    why: "a value that is also a common word is replaced everywhere; no sentence-level context"
+  - vault: {CITY_GR: Γιώργος}
+    text: "Ο Γιώργου είναι εδώ"
+    expect: "Ο {{CITY_GR}} είναι εδώ"
+    why: "inflected Greek forms are not matched; stemming is out of scope"
