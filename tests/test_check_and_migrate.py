@@ -118,3 +118,32 @@ def test_connect_json_and_codex(tmp_path, monkeypatch):
     assert text.count("[mcp_servers.veilkeep]") == 1 and "[mcp_servers.persona]" not in text and "--client" not in text and "[other]" in text
 
     assert "Would run: claude mcp add" in connect.connect("claude-code", dry_run=True)
+
+
+def test_windows_check_says_what_it_verifies(tmp_path):
+    profile = tmp_path / "Users" / "alex"
+    vault = profile / "veilkeep" / "vault"
+    vault.mkdir(parents=True)
+    notes = check.windows_vault_notes(vault, {"USERPROFILE": str(profile)})
+    assert len(notes) == 1 and "file permissions are not verified" in notes[0]
+
+
+def test_windows_check_flags_a_vault_outside_the_profile_or_in_onedrive(tmp_path):
+    profile = tmp_path / "Users" / "alex"
+    outside = tmp_path / "Shared" / "vault"
+    outside.mkdir(parents=True)
+    notes = check.windows_vault_notes(outside, {"USERPROFILE": str(profile)})
+    assert any("outside your user profile" in n for n in notes)
+    onedrive = profile / "OneDrive"
+    in_cloud = onedrive / "vault"
+    in_cloud.mkdir(parents=True)
+    notes = check.windows_vault_notes(in_cloud, {"USERPROFILE": str(profile), "OneDriveConsumer": str(onedrive)})
+    assert any("inside OneDrive" in n for n in notes) and not any("outside" in n for n in notes)
+
+
+def test_check_on_windows_reports_notes_instead_of_skipping(paths, monkeypatch):
+    monkeypatch.setattr(check, "POSIX_PERMISSIONS", False)
+    monkeypatch.setenv("USERPROFILE", str(paths.vault_dir.parent))
+    result = check.check(paths)
+    assert result["ok"]  # location findings are notes, never a failure
+    assert any(n.startswith("Windows: file permissions are not verified") for n in result["notes"])
