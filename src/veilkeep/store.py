@@ -81,6 +81,16 @@ def parse(text: str) -> tuple[dict, str]:
     return meta, text[match.end():]
 
 
+MAX_SECTION = 60
+
+
+def clean_section(raw: str) -> str:
+    """One plain line: no newlines, heading marks or markup, so a section name can't add headings."""
+    text = re.sub(r"[#*`\[\]<>|~]", " ", raw)
+    text = " ".join(text.split())[:MAX_SECTION].strip()
+    return text or DEFAULT_SECTION
+
+
 def topic_name(raw: str) -> str:
     """Normalize what an agent passes ("Family", "side projects") to a file name."""
     name = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
