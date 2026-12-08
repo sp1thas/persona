@@ -8,7 +8,7 @@ from pathlib import Path
 
 from veilkeep import store
 from veilkeep.config import Paths
-from veilkeep.store import VeilkeepError
+from veilkeep.store import FormatError, VeilkeepError
 from veilkeep.vault import Vault, tokens_in
 
 V1_LEFTOVERS = ("modules", "inbox", "changelog", "policy.yaml")
@@ -51,6 +51,9 @@ def _check(paths: Paths, *, fix: bool) -> dict:
     for name in store.topic_names(paths.data_dir):
         try:
             topic = store.load(paths.data_dir, name)
+        except FormatError as exc:
+            problems.append(f"{name}: {exc}")
+            continue
         except (VeilkeepError, ValueError) as exc:
             problems.append(f"{name}: can't read the front-matter ({exc}).")
             continue

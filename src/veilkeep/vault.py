@@ -3,6 +3,7 @@
     PARTNER: Robin Example
     BANK_MAIN: {value: Example Bank, note: day-to-day bank}   # long form also accepted
     OFFICE_CITY: {value: Springfield, work: true}             # work apps may fill this one
+    format: 2                                                 # data format marker, added on save
 
 Writes swap known real values for {{TOKENS}} automatically (`tokenize`). Values only
 leave this module through `fill`, whose output goes to the clipboard or a file,
@@ -18,7 +19,15 @@ from pathlib import Path
 
 import yaml
 
-from veilkeep.store import VeilkeepError, atomic_write
+from veilkeep.store import (
+    BASELINE_FORMAT,
+    FORMAT_KEY,
+    VeilkeepError,
+    atomic_write,
+    file_format,
+    require_current,
+    writing_format,
+)
 
 TOKEN = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
 TOKEN_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -40,6 +49,21 @@ _StringLoader.yaml_implicit_resolvers = {}
 
 def _load_strings(text: str):
     return yaml.load(text, Loader=_StringLoader)  # noqa: S506 (a SafeLoader subclass)
+
+
+def _split_marker(data: dict, where: str) -> tuple[dict, int]:
+    """Separate the `format:` marker from the entries. Lenient: only a whole number counts as a
+    marker (tokens are UPPER_CASE, so it never collides); anything else stays an entry as before."""
+    marker = data.get(FORMAT_KEY)
+    if isinstance(marker, str) and marker.strip().isdigit():
+        return {k: v for k, v in data.items() if k != FORMAT_KEY}, file_format(marker, where)
+    return data, BASELINE_FORMAT
+
+
+def vault_format(path: Path) -> int:
+    """The format version of a vault file (no marker: the baseline). Refuses newer formats."""
+    data = _load_strings(path.read_text(encoding="utf-8-sig")) or {}
+    return _split_marker(data, str(path))[1] if isinstance(data, dict) else BASELINE_FORMAT
 
 
 def _fold_char(ch: str) -> str:
@@ -91,6 +115,8 @@ class Vault:
                 raise VeilkeepError(f"{path} is not valid YAML ({exc})") from None
             if not isinstance(data, dict):
                 raise VeilkeepError(f"{path} must be a mapping of TOKEN -> value")
+            data, version = _split_marker(data, str(path))
+            require_current(version, str(path))
             self._raw = data
             for name, entry in data.items():
                 if isinstance(entry, dict):
@@ -142,8 +168,8 @@ class Vault:
             raise VeilkeepError("no vault_dir configured")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(self.path.parent, 0o700)
-        body = yaml.safe_dump(self._raw, sort_keys=True, allow_unicode=True) if self._raw else "{}\n"
-        atomic_write(self.path, HEADER + body, mode=0o600)
+        body = yaml.safe_dump(self._raw, sort_keys=True, allow_unicode=True) if self._raw else ""
+        atomic_write(self.path, HEADER + f"{FORMAT_KEY}: {writing_format()}\n" + body, mode=0o600)
 
     def _patterns(self):
         # Longest values first, so "Robin Example" wins over "Robin".

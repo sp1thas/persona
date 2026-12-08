@@ -62,8 +62,13 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         """Without a topic: the user's overview and the list of topics. With a topic
         (e.g. "finance"): that topic's facts. Read only the topics the task needs."""
         p = paths()
+        try:
+            text = api.read(p, topic, work=work)
+        except VeilkeepError as exc:  # e.g. a file in a newer data format: say so instead of a stack trace
+            log(p, "read_persona", topic=topic or None, error=str(exc))
+            return f"Can't read: {exc}"
         log(p, "read_persona", topic=topic or None)
-        return api.read(p, topic, work=work)
+        return text
 
     @mcp.tool(description=(
         'Save one lasting fact about the user, e.g. topic="family", fact="{{SISTER}} lives in '

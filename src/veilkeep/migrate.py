@@ -1,10 +1,16 @@
-"""`veilkeep migrate`: convert the first (v1) data layout to the current one.
+"""`veilkeep migrate`: bring the data up to the current data format.
 
+Every data file carries a format version (`format:` in topic front-matter and in the vault;
+no marker means format 2, see docs/format.md). Migration runs ordered steps, each converting
+the folder from format N to N+1 (`STEPS[N]`), so a folder several versions behind goes
+through every step in turn. Before the first step the data folder (and the vault file, when
+it is older than current) is backed up to <state_dir>/backups/ (not synced). Files newer
+than this version of veilkeep understands are refused and left untouched.
+
+Step 1 -> 2 converts the first layout:
 v1: core.md + modules/*.md (front-matter: module, description, covers, sensitivity,
 updated), policy.yaml, inbox/, changelog/.
-Now: core.md + topics/*.md (front-matter: description, private).
-
-The whole data folder is backed up to <state_dir>/backups/ first (not synced).
+Now: core.md + topics/*.md (front-matter: format, description, private).
 Pending inbox entries move to a "To review" section of their topic.
 """
 
@@ -13,20 +19,50 @@ from __future__ import annotations
 import os
 import re
 import shutil
+from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 
 import yaml
 
 from veilkeep import check, store
 from veilkeep.config import Paths
-from veilkeep.store import CORE, Topic
-from veilkeep.vault import Vault
+from veilkeep.store import CORE, Topic, VeilkeepError
+from veilkeep.vault import Vault, vault_format
 
 V1_INBOX_ENTRY = re.compile(r"^- \[[0-9a-f]{8}\] \S+ client=\S+ module=(?P<module>\S+) :: (?P<text>.*)$")
 
 
+def topic_format(path: Path) -> int:
+    """The format version of one topic file. Raises FormatError for a newer file."""
+    meta, _ = store.parse(path.read_text(encoding="utf-8"))
+    return store.file_format(meta.get(store.FORMAT_KEY), str(path))
+
+
+def file_formats(paths: Paths) -> dict[str, int]:
+    """The format version of every data file, by path. Raises FormatError for a newer file."""
+    versions = {}
+    for name in store.topic_names(paths.data_dir):
+        path = store.topic_path(paths.data_dir, name)
+        versions[str(path)] = topic_format(path)
+    if paths.vault_file is not None and paths.vault_file.exists():
+        versions[str(paths.vault_file)] = vault_format(paths.vault_file)
+    return versions
+
+
+def data_format(paths: Paths) -> int:
+    """The format of the data as a whole: its oldest file (1 for the first layout)."""
+    versions = file_formats(paths)
+    if any((paths.data_dir / item).exists() for item in check.V1_LEFTOVERS):
+        return 1
+    return min(versions.values(), default=store.FORMAT_VERSION)
+
+
 def needs_migration(paths: Paths) -> bool:
-    return any((paths.data_dir / item).exists() for item in check.V1_LEFTOVERS)
+    try:
+        return data_format(paths) < store.FORMAT_VERSION
+    except (VeilkeepError, OSError, yaml.YAMLError):
+        return False  # broken or newer files: `check` and the loaders report those
 
 
 def _convert_meta(meta: dict) -> dict:
@@ -38,18 +74,8 @@ def _convert_meta(meta: dict) -> dict:
     return new
 
 
-def migrate(paths: Paths) -> dict:
+def _v1_to_v2(paths: Paths) -> dict:
     data = paths.data_dir
-    if not needs_migration(paths):
-        return {"migrated": False}
-
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup = paths.state_dir / "backups" / f"v1-{stamp}"
-    backup.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(data, backup / "data")
-    os.chmod(backup, 0o700)
-
-    topics: list[dict] = []
     skipped: list[str] = []
 
     core_path = data / "core.md"
@@ -105,17 +131,59 @@ def migrate(paths: Paths) -> dict:
     if (data / "policy.yaml").exists():
         (data / "policy.yaml").unlink()
 
-    fixed = check.check(paths, fix=True)["fixed"]
+    # Files hand-marked `format: 1` in an otherwise current layout: restamp them.
     for name in store.topic_names(data):
-        topic = store.load(data, name)
-        topics.append({"topic": name, "private": topic.private, "facts": len(topic.facts())})
+        if topic_format(store.topic_path(data, name)) < 2:
+            store.save(store.load(data, name))
+    if paths.vault_file is not None and paths.vault_file.exists() and vault_format(paths.vault_file) < 2:
+        Vault(paths.vault_file).save()
 
-    return {
+    return {"inbox_moved_to_review": moved, "old_policy": policy, "skipped": skipped}
+
+
+Step = Callable[[Paths], dict]
+# STEPS[n] converts format n to n + 1. A new format adds one step here, with tests, and bumps
+# store.FORMAT_VERSION. Steps run inside store.migrating_to(n + 1): store.load and Vault accept
+# older files, and store.save / Vault.save write marker n + 1. A step must rewrite every file
+# it versions (topics, vault), since the data's format is that of its oldest file.
+STEPS: dict[int, Step] = {1: _v1_to_v2}
+
+
+def migrate(paths: Paths) -> dict:
+    current = store.FORMAT_VERSION
+    version = data_format(paths)  # refuses newer files before anything is touched
+    if version >= current:
+        return {"migrated": False}
+    missing = [n for n in range(version, current) if n not in STEPS]
+    if missing:
+        raise VeilkeepError(f"no migration step from data format {missing[0]} to {missing[0] + 1}")
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = paths.state_dir / "backups" / f"v{version}-{stamp}"
+    store.ensure_private_dir(backup)
+    shutil.copytree(paths.data_dir, backup / "data")
+    vault_file = paths.vault_file
+    if vault_file is not None and vault_file.exists() and vault_format(vault_file) < current:
+        store.ensure_private_dir(backup / "vault")
+        shutil.copy2(vault_file, backup / "vault" / vault_file.name)
+        os.chmod(backup / "vault" / vault_file.name, 0o600)
+
+    result: dict = {
         "migrated": True,
         "backup": str(backup),
-        "topics": topics,
-        "inbox_moved_to_review": moved,
-        "old_policy": policy,
-        "tokenized": fixed,
-        "skipped": skipped,
+        "from_format": version,
+        "to_format": current,
+        "inbox_moved_to_review": 0,
+        "old_policy": {},
+        "skipped": [],
     }
+    for step in range(version, current):
+        with store.migrating_to(step + 1):
+            result.update(STEPS[step](paths))
+
+    result["tokenized"] = check.check(paths, fix=True)["fixed"]
+    result["topics"] = []
+    for name in store.topic_names(paths.data_dir):
+        topic = store.load(paths.data_dir, name)
+        result["topics"].append({"topic": name, "private": topic.private, "facts": len(topic.facts())})
+    return result
