@@ -58,7 +58,7 @@ def token_name(raw: str) -> str:
 
 
 class Vault:
-    def __init__(self, path: Path | None):
+    def __init__(self, path: Path | None, *, work_only: bool = False):
         self.path = path
         self.values: dict[str, str] = {}
         self._raw: dict = {}
@@ -82,6 +82,10 @@ class Vault:
                     # form) so an existing vault never stops loading.
                     value = entry if isinstance(entry, str) else str(entry)
                 self.values[str(name)] = value
+            if work_only:
+                # Work apps never keep private entries: drop them right after the file is parsed.
+                self._raw = {n: r for n, r in self._raw.items() if self.work_allowed(n)}
+                self.values = {n: v for n, v in self.values.items() if n in self._raw}
 
     @property
     def configured(self) -> bool:
@@ -91,18 +95,6 @@ class Vault:
         """True when the vault entry is marked `work: true`, i.e. fine to fill for a work app."""
         entry = self._raw.get(name)
         return isinstance(entry, dict) and entry.get("work") is True
-
-    def work_view(self) -> Vault:
-        """A read-only copy holding only the entries marked `work: true`.
-
-        Work apps tokenise against this, so a guessed private value is never matched,
-        acknowledged or turned into a token name.
-        """
-        view = Vault(None)
-        view.path = self.path
-        view._raw = {name: raw for name, raw in self._raw.items() if self.work_allowed(name)}
-        view.values = {name: value for name, value in self.values.items() if self.work_allowed(name)}
-        return view
 
     def match(self, value: str) -> str | None:
         wanted = _norm(value)

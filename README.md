@@ -48,7 +48,7 @@ veilkeep connect claude-desktop
 veilkeep connect cursor --work
 ```
 
-`--work` hides private topics from that app. Restart Claude Desktop or Cursor after
+`--work` registers `veilkeep-work-mcp`, a separate server that never holds private topics or vault values. Restart Claude Desktop or Cursor after
 connecting.
 
 ## Daily use

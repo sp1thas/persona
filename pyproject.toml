@@ -36,6 +36,7 @@ Issues = "https://github.com/sp1thas/veilkeep/issues"
 [project.scripts]
 veilkeep = "veilkeep.cli:main"
 veilkeep-mcp = "veilkeep.server:main"
+veilkeep-work-mcp = "veilkeep.work:main"
 # Deprecated aliases from before the rename; removed in a later release.
 persona = "veilkeep.cli:legacy_main"
 persona-mcp = "veilkeep.server:legacy_main"

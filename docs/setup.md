@@ -73,7 +73,7 @@ Restart Claude Desktop or Cursor afterwards. Apps receive the usage rules from t
 itself, so there are no instruction files to install.
 
 **Any other MCP app:** register a stdio server with the command from
-`command -v veilkeep-mcp`, plus the argument `--work` if it's a work tool.
+`command -v veilkeep-mcp` (or `command -v veilkeep-work-mcp`, with no arguments, for a work tool).
 
 **claude.ai in the browser or on mobile** can't start local servers, so Veilkeep doesn't
 work there.
@@ -133,6 +133,6 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 | `… is inside a git repository` | Move the folder out; personal data must never be committed |
 | An app doesn't show Veilkeep | Restart the app. Then check its MCP log: Claude Desktop writes `~/Library/Logs/Claude/mcp-server-veilkeep.log` |
 | `--client is no longer supported` in an app's log | The app still has the old setup: run `veilkeep connect <app>` again |
-| A topic is "private and not available" | That app is in work mode. Remove `private: true` from the topic, or reconnect the app without `--work` |
+| A topic reads as "no topic" in one app but exists | That app is in work mode and the topic is `private: true`. Remove `private: true`, or reconnect the app without `--work` |
 | `check` lists `sync-conflict` files | Syncthing saw the same file changed on two devices. Merge the copy into the original, then delete it |
 | Old-format files found | Run `veilkeep migrate` |

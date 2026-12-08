@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import PurePath
 
 import pytest
 
@@ -108,7 +109,8 @@ def test_connect_json_and_codex(tmp_path, monkeypatch):
     connect.connect("claude-desktop", work=True)
     config_ = json.loads(desktop.read_text(encoding="utf-8"))
     assert config_["mcpServers"]["other"] == {"command": "x"}
-    assert config_["mcpServers"]["veilkeep"]["args"] == ["--work"]
+    entry = config_["mcpServers"]["veilkeep"]
+    assert entry["args"] == [] and PurePath(entry["command"]).stem.lower() == "veilkeep-work-mcp"  # ".EXE" on Windows
     assert (tmp_path / "desktop.json.bak").exists()
 
     connect.connect("codex")

@@ -24,14 +24,19 @@ APPS = {
 }
 
 
-def server_command() -> str:
-    """Absolute path, so GUI apps that don't see your shell PATH can start it."""
-    sibling = Path(sys.executable).parent / "veilkeep-mcp"  # same install as the running CLI
-    return shutil.which("veilkeep-mcp") or (str(sibling) if sibling.exists() else "veilkeep-mcp")
+def server_command(work: bool = False) -> str:
+    """Absolute path, so GUI apps that don't see your shell PATH can start it.
+
+    Work apps get their own command, `veilkeep-work-mcp`: a server that is work mode by
+    construction (no flag to drop), and that never keeps private topics or vault entries.
+    """
+    name = "veilkeep-work-mcp" if work else "veilkeep-mcp"
+    sibling = Path(sys.executable).parent / name  # same install as the running CLI
+    return shutil.which(name) or (str(sibling) if sibling.exists() else name)
 
 
 def _args(work: bool) -> list[str]:
-    return ["--work"] if work else []
+    return []
 
 
 def _json_config(path: Path, work: bool, dry_run: bool) -> str:
@@ -40,7 +45,7 @@ def _json_config(path: Path, work: bool, dry_run: bool) -> str:
     legacy = servers.get(LEGACY_NAME)
     if isinstance(legacy, dict) and "persona-mcp" in str(legacy.get("command", "")):
         del servers[LEGACY_NAME]  # the entry from before the rename; replaced by "veilkeep"
-    servers[NAME] = {"command": server_command(), "args": _args(work)}
+    servers[NAME] = {"command": server_command(work), "args": _args(work)}
     text = json.dumps(config, indent=2) + "\n"
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +61,7 @@ def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
     for name in (NAME, LEGACY_NAME):
         text = re.sub(rf"(?ms)^\[mcp_servers\.{name}\]\n.*?(?=^\[|\Z)", "", text)
     text = text.rstrip()
-    block = f'[mcp_servers.{NAME}]\ncommand = "{server_command()}"\nargs = {json.dumps(_args(work))}\n'
+    block = f'[mcp_servers.{NAME}]\ncommand = "{server_command(work)}"\nargs = {json.dumps(_args(work))}\n'
     text = (text + "\n\n" if text else "") + block
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,7 +72,7 @@ def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
 
 
 def _claude_code(work: bool, dry_run: bool) -> str:
-    add = ["claude", "mcp", "add", NAME, "-s", "user", "--", server_command(), *_args(work)]
+    add = ["claude", "mcp", "add", NAME, "-s", "user", "--", server_command(work), *_args(work)]
     if dry_run:
         return "Would run: " + " ".join(add)
     if not shutil.which("claude"):

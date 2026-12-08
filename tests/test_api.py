@@ -21,7 +21,8 @@ def test_work_mode_hides_private_topics(paths):
     overview = api.read(paths, work=True)
     assert "- career (" in overview
     assert "- finance (" not in overview and "- family (" not in overview
-    assert "private" in api.read(paths, "finance", work=True)
+    # A private topic looks exactly like one that doesn't exist.
+    assert api.read(paths, "finance", work=True) == api.read(paths, "no-such-topic", work=True).replace("no-such-topic", "finance")
     assert "Product designer" in api.read(paths, "career", work=True)
 
 

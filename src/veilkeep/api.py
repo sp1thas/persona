@@ -44,10 +44,11 @@ def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
             return f"There is no topic {name!r}. Call read_persona() without a topic to see the list."
         found = store.load(paths.data_dir, name)
         if not _visible(found, work):
-            return f"Topic {name!r} is private and not available in this app."
+            # Same answer as a topic that doesn't exist, so a work app can't probe for private topics.
+            return f"There is no topic {name!r}. Call read_persona() without a topic to see the list."
         return found.body.strip()
 
-    topics = store.load_all(paths.data_dir)
+    topics = store.load_all(paths.data_dir, public_only=work)
     core = next((t for t in topics if t.name == CORE), None)
     lines = [core.body.strip() if core else "# Core\n\n(empty)", "", "## Topics (read_persona(topic=...))", ""]
     for t in topics:
@@ -73,8 +74,7 @@ def _limit(label: str, text: str, maximum: int = MAX_FACT) -> None:
 
 def _vault_for(paths: Paths, work: bool) -> Vault:
     """The vault a caller may use: work apps see only `work: true` entries."""
-    vault = Vault(paths.vault_file)
-    return vault.work_view() if work else vault
+    return Vault(paths.vault_file, work_only=work)
 
 
 def _store_names(vault: Vault, new_names: dict[str, str] | None, *, work: bool = False) -> list[str]:
@@ -151,7 +151,7 @@ def correct(
         name = store.topic_name(topic or CORE)
         target = store.load(paths.data_dir, name)
         if not _visible(target, work):
-            raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
+            raise VeilkeepError(f"unknown topic {name!r}")  # same as a topic that does not exist
 
         vault = _vault_for(paths, work)
         added = _store_names(vault, new_names, work=work)
@@ -194,7 +194,7 @@ def _clipboard(text: str) -> str:
 
 def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "", *, work: bool = False) -> dict:
     """Fill tokens with real values locally. Returns where the result went, never the text."""
-    vault = Vault(paths.vault_file)
+    vault = Vault(paths.vault_file, work_only=work)
     if not vault.configured:
         raise VeilkeepError("no vault_dir configured, so names can't be filled in")
     if work:
