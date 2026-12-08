@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The clipboard is cleared 60 seconds after `write_for_real` fills it, only if it still holds that text. Set `VEILKEEP_CLIPBOARD_CLEAR_SECONDS` to change the delay, or `0` to turn it off.
 
 ### Fixed
+- Work mode no longer works as a token oracle: `remember` and `correct` tokenise only against vault entries marked `work: true`, so a guessed private value is never matched or acknowledged; unknown-name and `write_for_real` errors read the same for private and non-existent tokens; work apps can't add vault names (a collision would reveal a hidden token).
 - Concurrent writers no longer lose updates: `remember`, `correct` and `check --fix` take a cross-process lock (new dependency `filelock`), and temp files get unique names.
 - Private files are created owner-only from the start: the vault, outbox files, config file and `access.jsonl` get mode `600` and their folders `700`, closing a window where they briefly had umask permissions.
 - File I/O uses UTF-8 explicitly, so non-ASCII text is no longer mangled on Windows.

@@ -65,6 +65,18 @@ class Vault:
         entry = self._raw.get(name)
         return isinstance(entry, dict) and entry.get("work") is True
 
+    def work_view(self) -> Vault:
+        """A read-only copy holding only the entries marked `work: true`.
+
+        Work apps tokenise against this, so a guessed private value is never matched,
+        acknowledged or turned into a token name.
+        """
+        view = Vault(None)
+        view.path = self.path
+        view._raw = {name: raw for name, raw in self._raw.items() if self.work_allowed(name)}
+        view.values = {name: value for name, value in self.values.items() if self.work_allowed(name)}
+        return view
+
     def match(self, value: str) -> str | None:
         wanted = _norm(value)
         return next((name for name, v in self.values.items() if _norm(v) == wanted), None)

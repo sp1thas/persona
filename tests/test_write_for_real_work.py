@@ -32,9 +32,12 @@ def test_work_mode_refuses_private_tokens(paths):
     assert record["tool"] == "write_for_real" and record["mode"] == "work" and "PARTNER" in record["error"]
 
 
-def test_work_mode_leaves_unknown_tokens_alone(paths):
-    result = api.write_for_real(paths, "{{NOT_IN_VAULT}}", "file", "y", work=True)
-    assert result["filled"] == [] and result["unknown"] == ["NOT_IN_VAULT"]
+def test_work_mode_answers_the_same_for_private_and_missing_tokens(paths):
+    with pytest.raises(api.VeilkeepError) as private:
+        api.write_for_real(paths, "{{PARTNER}}", "file", "a", work=True)
+    with pytest.raises(api.VeilkeepError) as missing:
+        api.write_for_real(paths, "{{NOT_IN_VAULT}}", "file", "b", work=True)
+    assert str(private.value).replace("PARTNER", "X") == str(missing.value).replace("NOT_IN_VAULT", "X")
 
 
 def test_personal_mode_still_fills_private_tokens(paths):
