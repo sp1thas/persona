@@ -16,7 +16,7 @@ facts, even without names.
 | Filled text lingering in the clipboard | Cleared after 60 seconds unless you copied something else (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`) |
 | A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
 | Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device |
-| Personal data committed to this repo | Data folders can't be inside a git repo; the pre-commit hook blocks real vault values |
+| Personal data committed to this repo | Data folders can't be inside a git repo; the pre-commit hook blocks real vault values and fails closed when a vault is configured but unreadable. `git commit --no-verify` skips a local hook, so also run the CI check below |
 | Half-written files spreading through sync | Every write goes to a temp file first, then is renamed |
 
 ## What is not protected
@@ -52,3 +52,13 @@ facts, even without names.
 3. Run `veilkeep check` weekly, or after editing files by hand.
 4. Turn off apps' own memory features for personal topics, so facts live in one place.
 5. Look at `state/access.jsonl` occasionally.
+
+## Guarding a repo with a CI check
+
+`python -m veilkeep.guard --all --strict --vault-file FILE` checks every tracked file (binary
+files included) for real vault values, a committed `tokens.yaml` and Syncthing conflict files,
+and exits non-zero on any of them. `templates/github/veilkeep-guard.yml` is a ready-made GitHub
+Actions workflow: copy it to `.github/workflows/` in a repo that must never hold real names,
+and store the content of your `tokens.yaml` as the repository secret `VEILKEEP_VAULT` (without
+it only the structural checks run). Limits: a local hook can be bypassed with `--no-verify`,
+and with no vault available the guard can only warn (or fail under `--strict`).

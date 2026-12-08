@@ -1,0 +1,34 @@
+# Copy to .github/workflows/veilkeep-guard.yml in a repo that holds your own Veilkeep data
+# (or any repo where real names must never land). It fails the build when a tracked file
+# contains a real vault value, or when tokens.yaml / a Syncthing conflict file is committed.
+#
+# To check for real values, add the CONTENT of your tokens.yaml as the repository secret
+# VEILKEEP_VAULT. Without it only the structural checks run. A local pre-commit hook can be
+# skipped with `git commit --no-verify`; this workflow cannot.
+name: veilkeep-guard
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Check for real values
+        env:
+          VEILKEEP_VAULT: ${{ secrets.VEILKEEP_VAULT }}
+        run: |
+          if [ -n "$VEILKEEP_VAULT" ]; then
+            vault="$RUNNER_TEMP/tokens.yaml"
+            (umask 077; printf '%s\n' "$VEILKEEP_VAULT" > "$vault")
+            uvx --from git+https://github.com/sp1thas/veilkeep python -m veilkeep.guard --all --strict --vault-file "$vault"
+          else
+            echo "VEILKEEP_VAULT is not set: running the structural checks only"
+            uvx --from git+https://github.com/sp1thas/veilkeep python -m veilkeep.guard --all
+          fi
