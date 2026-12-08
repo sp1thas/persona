@@ -1,0 +1,80 @@
+---
+title: Veilkeep
+description: One personal context for all your AI apps, kept as plain markdown in a folder you own. Real names stay on your machine.
+template: splash
+editUrl: false
+hero:
+  tagline: One personal context for all your AI apps. Plain markdown in a folder you own, with real names replaced by placeholders that are only filled in on your machine.
+  actions:
+    - text: Get started
+      link: /veilkeep/setup/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/sp1thas/veilkeep
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## The problem
+
+Every AI app keeps its own memory of you. Claude Code, Claude Desktop, Cursor, Codex and
+whatever comes next each learn the same facts again, store them on their vendor's side, and
+often keep real names of the people in your life.
+
+Veilkeep gives all of them **one** context, served over MCP from a local folder. Facts are
+saved as `{{PARTNER}} works as a nurse`, not with the real name; the real values live in a
+separate vault file and are filled in only on your machine, when you ask an app to write
+something addressed to a real person.
+
+<CardGrid>
+  <Card title="Just talk" icon="comment">
+    Apps read your persona when it helps and save what you tell them ("remember that…")
+    straight away.
+  </Card>
+  <Card title="Real names stay home" icon="seti:lock">
+    Known names are swapped for placeholders on every save. Tools never return vault values;
+    `write_for_real` fills them in locally and returns only a location.
+  </Card>
+  <Card title="Work and private, split" icon="approve-check">
+    Topics marked `private` (finance, family, health) are hidden from apps you connect with
+    `--work`, which run a separate server that never holds private topics or private names.
+  </Card>
+  <Card title="Your folder, your sync" icon="document">
+    Plain files you can edit in any editor. Syncing them to other devices (for example with
+    Syncthing) is optional.
+  </Card>
+</CardGrid>
+
+## Install
+
+With [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install veilkeep
+veilkeep init
+veilkeep connect claude-code
+```
+
+Connect a work tool so it only sees public topics:
+
+```bash
+veilkeep connect cursor --work
+```
+
+Or `veilkeep connect --all` for every supported app installed: Claude Code, Claude Desktop,
+Cursor, Windsurf, Zed, VS Code, Gemini CLI and Codex, on macOS, Linux and Windows.
+
+## Read more
+
+<CardGrid>
+  <LinkCard title="Setup" href="/veilkeep/setup/" description="Install, folders, each app, another device, troubleshooting." />
+  <LinkCard title="Usage" href="/veilkeep/usage/" description="What to say, the CLI commands and the five MCP tools." />
+  <LinkCard title="How it works" href="/veilkeep/how-it-works/" description="Design, data flows and file formats." />
+  <LinkCard title="Security and privacy" href="/veilkeep/security/" description="What is protected and what isn't." />
+</CardGrid>
+
+Veilkeep is pseudonymisation, not anonymisation: the text around a placeholder can still say
+a lot about you. Read [Security and privacy](/veilkeep/security/) before you rely on it.
+MIT licensed.

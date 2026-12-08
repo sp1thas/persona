@@ -13,7 +13,8 @@ copied or committed here.
 - `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution; `encryption.py`: optional `tokens.yaml.age` (age + OS keychain, extra `veilkeep[encrypt]`)
 - `src/veilkeep/templates/`: `core.md`, topic templates, `.stignore`
 - `examples/`: a **fake** persona used by tests and `just demo`
-- `docs/`: setup, how it works, security
+- `docs/`: setup, how it works, security. The single source for the docs site
+- `site/`: the docs and landing site (Astro Starlight, own `package.json`, not part of the Python package). `scripts/sync-docs.mjs` copies `docs/*.md` and the README usage sections into it at build time; edit those, not the generated pages. `cd site && npm ci && npm run build`. `.github/workflows/site.yml` builds it on PRs and deploys it to GitHub Pages from `main`
 
 ## Roadmap and project management
 
