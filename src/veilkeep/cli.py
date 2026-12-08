@@ -9,6 +9,7 @@
   veilkeep export DEST [--with-vault]              copy all topics (tokenised) to a folder or .zip
   veilkeep undo [TOPIC] [--list] [--force]         put a topic back to its state before the last change
   veilkeep review [accept|reject] [N ...] [--all]  facts waiting in 'To review' (review_saves = true)
+  veilkeep log [--tool T] [--since D] [--until D]  the access log of this device, filtered
   veilkeep --version
 """
 
@@ -19,7 +20,20 @@ import json
 import sys
 from typing import Any
 
-from veilkeep import __version__, check, config, connect, doctor, export, history, migrate, review, scaffold, server
+from veilkeep import (
+    __version__,
+    accesslog,
+    check,
+    config,
+    connect,
+    doctor,
+    export,
+    history,
+    migrate,
+    review,
+    scaffold,
+    server,
+)
 from veilkeep.store import VeilkeepError
 
 
@@ -217,6 +231,22 @@ def cmd_review(args):
         print(f"  {entry['outcome']:<13} {entry['topic']} › {entry['section']}: {entry['text']}")
 
 
+def cmd_log(args):
+    paths = _paths(args)
+    if args.limit < 0:
+        raise ValueError("--limit must be 0 (everything) or more")
+    found = accesslog.query(paths, args.tool, args.since or "", args.until or "", args.mode or "", args.limit)
+    if args.json:
+        for record in found:
+            print(json.dumps(record, ensure_ascii=False))
+        return
+    if not found:
+        print("No matching log entries." if accesslog.files(paths) else f"No access log yet in {paths.state_dir}.")
+        return
+    for record in found:
+        print(accesslog.format_record(record))
+
+
 def cmd_serve(args):
     server.main_with(_overrides(args), work=args.work)
 
@@ -291,6 +321,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("numbers", nargs="*", type=int, help="numbers from the list")
     p.add_argument("--all", action="store_true", help="every waiting fact")
     p.set_defaults(func=cmd_review)
+
+    p = sub.add_parser("log", help="show the access log of this device (every MCP tool call), filtered")
+    p.add_argument("--tool", action="append", help="only this tool (repeat, or comma-separate, for several)")
+    p.add_argument("--since", help="from this date or time (YYYY-MM-DD or YYYY-MM-DDTHH:MM)")
+    p.add_argument("--until", help="up to this date (the whole day) or time")
+    p.add_argument("--mode", choices=["personal", "work"], help="only calls from personal or work apps")
+    p.add_argument("--limit", type=int, default=50, help="show the most recent N entries (default 50, 0: all)")
+    p.add_argument("--json", action="store_true", help="print the raw JSON lines")
+    p.set_defaults(func=cmd_log)
 
     for child in sub.choices.values():
         add_path_options(child, nested=True)
