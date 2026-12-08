@@ -33,6 +33,10 @@ export default defineConfig({
             { label: 'Comparison', slug: 'comparison' },
           ],
         },
+        {
+          label: 'Integrations',
+          items: [{ label: 'Pennyloom (spec)', slug: 'integrations/pennyloom' }],
+        },
       ],
     }),
   ],
