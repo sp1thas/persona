@@ -49,10 +49,13 @@ def test_private_content_is_unreachable_through_every_tool(paths):
         out["write"] = _text(await session.call_tool("write_for_real", {"text": "Hi {{PARTNER}} in {{CITY_HOME}}", "to": "file", "name": "x"}))
         out["remember"] = _text(await session.call_tool("remember", {"topic": "work-notes", "fact": "Robin Example likes jazz"}))
         out["correct"] = _text(await session.call_tool("correct", {"topic": "family", "old": "x", "new": "y"}))
+        out["search"] = _text(await session.call_tool("search", {"query": "rent salaries partner Robin Example bank"}))
+        out["search_private"] = _text(await session.call_tool("search", {"query": "rent", "topic": "finance"}))
+        out["search_missing"] = _text(await session.call_tool("search", {"query": "rent", "topic": "no-such-topic"}))
         return out
 
     out = run(paths, steps)
-    assert out["tools"] == ["correct", "read_persona", "remember", "write_for_real"]
+    assert out["tools"] == ["correct", "read_persona", "remember", "search", "write_for_real"]
     # "remember" echoes the app's own text back, so it is checked separately below.
     everything = "\n".join(str(v) for k, v in out.items() if k not in {"tools", "remember"})
     for marker in PRIVATE_MARKERS:
@@ -61,6 +64,8 @@ def test_private_content_is_unreachable_through_every_tool(paths):
     assert out["finance"] == out["missing"].replace("no-such-topic", "finance")  # looks nonexistent
     assert out["correct"] == "Not changed: unknown topic 'family'"  # same as for a topic that doesn't exist
     assert out["write"].startswith("Not written")
+    assert "finance" not in out["search"] and "family" not in out["search"] and "Rent" not in out["search"]
+    assert out["search_private"] == out["search_missing"].replace("no-such-topic", "finance")
     assert not (paths.state_dir / "outbox" / "x.txt").exists()
     assert "{{PARTNER}}" not in out["remember"]  # a private value typed by the app isn't tokenised/acknowledged
 

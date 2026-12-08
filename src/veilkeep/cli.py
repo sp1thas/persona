@@ -7,6 +7,9 @@
   veilkeep check [--fix]                           find real names in files, conflicts, loose ends
   veilkeep doctor                                  is the install healthy? (with a fix for each problem)
   veilkeep serve [--work]                          run the MCP server (what apps launch)
+  veilkeep export DEST [--with-vault]              copy all topics (tokenised) to a folder or .zip
+  veilkeep undo [TOPIC] [--list] [--force]         put a topic back to its state before the last change
+  veilkeep review [accept|reject] [N ...] [--all]  facts waiting in 'To review' (review_saves = true)
   veilkeep --version
 """
 
@@ -18,7 +21,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from veilkeep import __version__, check, config, connect, doctor, encryption, migrate, scaffold, server
+from veilkeep import (
+    __version__,
+    check,
+    config,
+    connect,
+    doctor,
+    encryption,
+    export,
+    history,
+    migrate,
+    review,
+    scaffold,
+    server,
+)
 from veilkeep.store import VeilkeepError
 
 
@@ -184,6 +200,61 @@ def cmd_migrate(args):
         print(json.dumps(result["old_policy"], indent=2))
 
 
+VAULT_EXPORT_WARNING = (
+    "warning: this export contains the vault, i.e. the real names and details behind every placeholder, "
+    "in plaintext. Keep it private (never sync, share or commit it) and delete it when you are done."
+)
+
+
+def cmd_export(args):
+    paths = _paths(args)
+    if args.with_vault:
+        print(VAULT_EXPORT_WARNING, file=sys.stderr)
+    result = export.export(paths, args.destination, with_vault=args.with_vault)
+    extra = " and the vault (real values!)" if result["vault"] else "; the vault was not included"
+    print(f"Exported {result['topics']} topic(s){extra} to {result['destination']}")
+
+
+def cmd_undo(args):
+    paths = _paths(args)
+    if args.list:
+        changes = history.undoable(paths, args.topic or "")
+        if not changes:
+            print("Nothing to undo on this device.")
+            return
+        print("Changes that can be undone on this device (newest last):")
+        for entry in changes[-args.limit:]:
+            print("  " + history.summary(entry))
+        return
+    result = history.undo(paths, args.topic or "", force=args.force)
+    if result["removed_topic"]:
+        print(f"Undid {result['source']} from {result['ts']}: {result['topic']} did not exist before, so it was removed "
+              "(its text stays in the change log).")
+    else:
+        print(f"Undid {result['source']} from {result['ts']}: {result['topic']} is back to its previous version "
+              f"({result['facts_before']} -> {result['facts_after']} facts).")
+
+
+def cmd_review(args):
+    paths = _paths(args)
+    if args.action == "list":
+        if args.numbers or args.all:
+            raise ValueError("to decide, say `veilkeep review accept ...` or `veilkeep review reject ...`")
+        queue = review.pending(paths)
+        if not queue:
+            print("Nothing is waiting for review.")
+            return
+        for entry in queue:
+            print(f"{entry['n']:>3}. {entry['topic']} › {entry['section']}: {entry['text']}")
+        print("\nAccept with `veilkeep review accept N ...` (or --all), reject with `veilkeep review reject N ...`.")
+        return
+    if bool(args.numbers) == args.all:
+        raise ValueError("give the numbers of the facts (see `veilkeep review`) or --all")
+    done = review.decide(paths, None if args.all else args.numbers, accept=args.action == "accept")
+    for entry in done:
+        print(f"  {entry['outcome']:<13} {entry['topic']} › {entry['section']}: {entry['text']}")
+
+
 def cmd_serve(args):
     server.main_with(_overrides(args), work=args.work)
 
@@ -245,6 +316,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("migrate", help="upgrade data files to the current format (backs up first)")
     p.set_defaults(func=cmd_migrate)
+
+    p = sub.add_parser("export", help="copy all topics, tokenised as stored, to a folder or a .zip archive")
+    p.add_argument("destination", help="a new folder, or a file name ending in .zip")
+    p.add_argument("--with-vault", action="store_true",
+                   help="also include the vault: the real values, in plaintext (you will be warned)")
+    p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("undo", help="put a topic back to its state before the last change made on this device")
+    p.add_argument("topic", nargs="?", help="the topic to undo (default: the most recent change of any topic)")
+    p.add_argument("--list", action="store_true", help="show the changes that can be undone instead")
+    p.add_argument("--limit", type=int, default=20, help="with --list: how many to show (default 20)")
+    p.add_argument("--force", action="store_true", help="restore even if the topic was changed since (by hand or by sync)")
+    p.set_defaults(func=cmd_undo)
+
+    p = sub.add_parser("review", help="list, accept or reject facts waiting in 'To review' sections")
+    p.add_argument("action", nargs="?", choices=["list", "accept", "reject"], default="list")
+    p.add_argument("numbers", nargs="*", type=int, help="numbers from the list")
+    p.add_argument("--all", action="store_true", help="every waiting fact")
+    p.set_defaults(func=cmd_review)
 
     for child in sub.choices.values():
         add_path_options(child, nested=True)

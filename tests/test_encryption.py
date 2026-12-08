@@ -91,6 +91,15 @@ def test_api_check_and_migrate_work_on_an_encrypted_vault(paths):
     assert not migrate.needs_migration(paths)
 
 
+def test_export_with_vault_copies_the_encrypted_file(paths, tmp_path):
+    from veilkeep import export
+
+    encrypt(paths)
+    result = export.export(paths, tmp_path / "out", with_vault=True)
+    copied = tmp_path / "out" / "vault" / "tokens.yaml.age"
+    assert result["vault"] and copied.read_text(encoding="utf-8").startswith("-----BEGIN AGE ENCRYPTED FILE-----")
+
+
 def test_another_device_imports_the_key_from_a_file(paths, fake_keyring, tmp_path):
     identity = encrypt(paths)["generated"]
     fake_keyring.entries.clear()  # a second device: same synced vault, empty keychain

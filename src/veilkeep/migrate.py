@@ -178,7 +178,7 @@ def migrate(paths: Paths) -> dict:
         "skipped": [],
     }
     for step in range(version, current):
-        with store.migrating_to(step + 1):
+        with store.migrating_to(step + 1), store.recording(paths.state_dir, "migrate"):
             result.update(STEPS[step](paths))
 
     result["tokenized"] = check.check(paths, fix=True)["fixed"]

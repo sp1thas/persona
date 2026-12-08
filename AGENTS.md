@@ -6,10 +6,10 @@ copied or committed here.
 
 ## Layout
 
-- `src/veilkeep/api.py`: the four operations (read, remember, correct, write_for_real)
+- `src/veilkeep/api.py`: the five operations (read, search, remember, correct, write_for_real)
 - `src/veilkeep/server.py`: `veilkeep-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
 - `src/veilkeep/interview.py`: the `interview` MCP prompt, built from the bundled topic templates
-- `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate`, one module per command (`connect.py` also holds `disconnect`)
+- `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate | export | undo | review`, one module per command (`connect.py` also holds `disconnect`, `history.py` is `undo`)
 - `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution; `encryption.py`: optional `tokens.yaml.age` (age + OS keychain, extra `veilkeep[encrypt]`)
 - `src/veilkeep/templates/`: `core.md`, topic templates, `.stignore`
 - `examples/`: a **fake** persona used by tests and `just demo`
@@ -36,9 +36,10 @@ copied or committed here.
 
 ## Rules
 
-- Keep it small: four MCP tools (`interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`. Prefer improving these over adding new ones.
-- Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`
-  and `migrate`), so tokenizing always happens. Read-modify-write cycles run inside
+- Keep it small: five MCP tools (`read_persona`, `remember`, `correct`, `write_for_real`, `search`; `interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`. Prefer improving these over adding new ones. Forgetting a fact is `correct` with an empty `new`, not a separate tool; export, undo, the change log and the review queue are CLI commands, not MCP tools.
+- Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`,
+  `migrate`, `review` and `undo`), so tokenizing always happens, and runs inside
+  `store.recording` so it lands in the change log that `undo` reads. Read-modify-write cycles run inside
   `store.write_lock` so concurrent apps cannot lose updates. The vault is written only by `Vault.save`.
 - MCP tools never return vault values; `write_for_real` returns a location.
 - Log every MCP tool call to `access.jsonl`.

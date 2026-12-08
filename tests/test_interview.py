@@ -22,12 +22,12 @@ def prompt_text(mcp, **arguments) -> str:
 # --- in process -----------------------------------------------------------------------
 
 
-def test_interview_is_a_prompt_and_the_tools_stay_four():
+def test_interview_is_a_prompt_and_the_tools_stay_five():
     mcp = server.build()
     prompts = asyncio.run(mcp.list_prompts())
     assert [p.name for p in prompts] == ["interview"]
     assert [(a.name, a.required) for a in prompts[0].arguments] == [("topic", False)]
-    assert len(asyncio.run(mcp.list_tools())) == 4
+    assert len(asyncio.run(mcp.list_tools())) == 5
 
 
 def test_personal_prompt_explains_remember_new_names_and_keep():
@@ -97,13 +97,13 @@ def list_over_stdio(paths, module: str, *args: str):
 
 def test_personal_server_offers_the_prompt_over_stdio(paths):
     prompts, text, tools = list_over_stdio(paths, "veilkeep.server")
-    assert [p.name for p in prompts] == ["interview"] and tools == 4
+    assert [p.name for p in prompts] == ["interview"] and tools == 5
     assert "remember(" in text and "new_names" in text and "### family" in text
 
 
 def test_work_server_offers_public_topics_over_stdio(paths):
     prompts, text, tools = list_over_stdio(paths, "veilkeep.work")
-    assert [p.name for p in prompts] == ["interview"] and tools == 4
+    assert [p.name for p in prompts] == ["interview"] and tools == 5
     assert "remember(" in text and all(f"### {name}" not in text for name in PRIVATE_TEMPLATES)
 
 

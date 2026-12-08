@@ -26,10 +26,12 @@ Veilkeep holds what the user wants AI apps to know about them: background, famil
 money, preferences. Use it whenever knowing the user would make your answer better.
 
 - Start with read_persona() for the overview; read a topic only when the task needs it.
+  To find specific facts, especially in large topics, use search(query) instead.
 - Text uses placeholders like {{PARTNER}} for real people, places and identifiers. Keep
   them exactly as they are. Never guess, ask for or repeat the real values.
 - When the user tells you something lasting about themselves, save it with remember()
-  and tell them in one line what you saved. Use correct() when something changed.
+  and tell them in one line what you saved. Use correct() when something changed, and
+  correct() with an empty new to forget a fact the user wants gone.
 - For anything addressed to real people (a message, an email, a form), write it with the
   placeholders and call write_for_real(). You won't see the filled-in text.
 - Don't use your own built-in memory for personal facts; use Veilkeep.
@@ -61,8 +63,9 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
 
     @mcp.tool()
     def read_persona(topic: str = "") -> str:
-        """Without a topic: the user's overview and the list of topics. With a topic
-        (e.g. "finance"): that topic's facts. Read only the topics the task needs."""
+        """Without a topic: the user's overview and the list of topics with a one-line summary
+        each. With a topic (e.g. "finance"): that topic's facts. Read only the topics the task
+        needs. Very large topics are cut off with a note; use search() to find the rest."""
         p = paths()
         try:
             text = api.read(p, topic, work=work)
@@ -71,6 +74,37 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
             return f"Can't read: {exc}"
         log(p, "read_persona", topic=topic or None)
         return text
+
+    @mcp.tool()
+    def search(query: str, topic: str = "", limit: int = api.DEFAULT_SEARCH_LIMIT, offset: int = 0) -> str:
+        """Find saved facts by words (e.g. query="school holidays"), ranked best first, with the
+        topic and section of each. Matching ignores case and accents; it is word matching, not
+        semantic search, so try other words if nothing comes back. Optional topic limits the
+        search to one topic. Results come in pages of `limit` (at most 50); when there are more,
+        the reply says which offset to pass next. Real names in the query are matched through
+        their {{PLACEHOLDERS}}."""
+        p = paths()
+        try:
+            result = api.search(p, query, topic, limit, offset, work=work)
+        except VeilkeepError as exc:
+            # The query itself is not logged: it may hold personal details.
+            log(p, "search", topic=topic or None, error=str(exc))
+            return f"Can't search: {exc}"
+        found_in = sorted({r["topic"] for r in result["results"]})
+        log(p, "search", topic=topic or None, terms=result["terms"], total=result["total"],
+            offset=offset, returned=len(result["results"]), topics=found_in)
+        if not result["results"]:
+            return ("No more matches." if result["total"] else
+                    "No saved fact matches those words. Try other words, or read_persona() for the topic list.")
+        first = result["offset"] + 1
+        last = result["offset"] + len(result["results"])
+        lines = [f"{result['total']} match(es); showing {first}-{last}:"]
+        for r in result["results"]:
+            where = f"{r['topic']} › {r['section']}" if r["section"] else r["topic"]
+            lines.append(f"- [{where}] {r['fact']}")
+        if result["next_offset"] is not None:
+            lines.append(f"More: call search again with offset={result['next_offset']}.")
+        return "\n".join(lines)
 
     @mcp.tool(description=(
         'Save one lasting fact about the user, e.g. topic="family", fact="{{SISTER}} lives in '
@@ -88,12 +122,15 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         except VeilkeepError as exc:
             log(p, "remember", topic=topic, error=str(exc))
             return f"Not saved: {exc}"
-        log(p, "remember", topic=result["topic"], new_names=result["new_names"])
+        log(p, "remember", topic=result["topic"], new_names=result["new_names"], pending_review=result["pending_review"])
         where = f"{result['topic']} › {result['section']}" + (" (new topic)" if result["new_topic"] else "")
+        if result["pending_review"]:
+            return (f"Queued for the user's review (goes to {where} once they accept it with `veilkeep review`): "
+                    f"{result['saved']}")
         return f"Saved to {where}: {result['saved']}"
 
     @mcp.tool(description=(
-        'Replace a saved fact, or delete it by leaving new empty. old must be the saved line '
+        'Replace a saved fact, or delete (forget) it by leaving new empty. old must be the saved line '
         'exactly as read_persona shows it (without the leading "- "). ' + PLACEHOLDER_RULES
     ))
     def correct(topic: str, old: str, new: str = "", new_names: dict[str, str] | None = None,

@@ -15,7 +15,7 @@ facts, even without names.
 | A work app probing the vault for private names | In work mode only `work: true` vault entries are visible: private values are not matched, error messages are identical for private and non-existent tokens, and work apps can't add names |
 | Filled text lingering in the clipboard | Cleared after 60 seconds unless you copied something else (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`) |
 | A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
-| Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device |
+| Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device; `state/changes.jsonl` records every change to a topic, which `veilkeep undo` can revert |
 | Personal data committed to this repo | Data folders can't be inside a git repo; the pre-commit hook blocks real vault values and fails closed when a vault is configured but unreadable. `git commit --no-verify` skips a local hook, so also run the CI check below |
 | Half-written files spreading through sync | Every write goes to a temp file first, then is renamed |
 
@@ -37,8 +37,17 @@ facts, even without names.
 - **Apps with shell or file access** can read any file you can, including the vault.
   The instructions tell them not to; Claude Code's `permissions.deny` can block its Read
   tool (see setup). Shell commands are not blocked.
-- **No approval before saving.** A wrong fact lands first and is fixed afterwards.
-  Syncthing versioning lets you restore earlier versions.
+- **No approval before saving, unless you turn it on.** By default a wrong fact lands first and
+  is fixed afterwards (`veilkeep undo`, or Syncthing versioning). With `review_saves = true` in
+  `config.toml` saves from apps wait in `To review` until you accept them with `veilkeep review`.
+  Queued facts are still in the topic file, so apps can read them before you decide.
+- **The change log holds topic text.** `state/changes.jsonl` keeps every earlier version of
+  each changed topic (tokenised, like the topic files, never vault values), so a fact you
+  forget stays in that log on the device where it was changed. It is owner-only and never
+  synced; delete it to drop the history.
+- **Exports.** `veilkeep export` writes owner-only files, but what happens to the folder or
+  archive afterwards is up to you. `--with-vault` puts every real value in it, in plaintext (or, with vault encryption on, the
+  still-encrypted `tokens.yaml.age`).
 - **Facts that identify you in combination** ("the only beekeeper-turned-actuary in a
   small coastal town"). Keep such details vague.
 - **Vendor retention.** Whatever an app reads is subject to its vendor's data policy.
@@ -119,7 +128,7 @@ and with no vault available the guard can only warn (or fail under `--strict`).
 
 ## What work mode guarantees, and what it doesn't
 
-Guaranteed (tested over a real stdio round trip with the work server): through any of the four
+Guaranteed (tested over a real stdio round trip with the work server): through any of the five
 tools, a work app cannot read, list, probe for, change or fill private topics and vault values.
 The work server is its own command, so the app's config has no personal-mode command to switch to,
 and it never holds private topics or non-`work` vault entries in memory after loading.

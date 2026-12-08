@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - Optional vault encryption (`pip install 'veilkeep[encrypt]'`, which adds `pyrage` and `keyring`): `veilkeep init --encrypt-vault` stores the vault as `tokens.yaml.age` (age, ASCII-armored) with its key in the OS keychain, one entry per vault folder, and prints the key once to save in a password manager. `--identity-file FILE` imports the key on another device (checked against the vault first); `--decrypt-vault` turns it off. The MCP tools, `check`, `migrate` and the commit guard read and write the encrypted vault transparently; `doctor` reports whether encryption is on and whether this device can open the vault. Plaintext stays the default and existing vaults load exactly as before. Threat model in `docs/security.md`.
+- Change log and `veilkeep undo [TOPIC] [--list] [--force]`: every change made on a device by `remember`, `correct`, `check --fix`, `migrate`, `review` and `undo` is appended to `state/changes.jsonl` (per device, owner-only, never synced) with the topic file before and after. `undo` restores a topic to its exact previous state, walking further back when repeated, and refuses when the file changed since unless forced.
+- `veilkeep export DEST [--with-vault]`: copies every topic, tokenised as stored, to a new folder or `.zip` archive, owner-only. The vault is included only with `--with-vault`, which warns. Refused inside git repositories and the data or vault folders.
+- Review queue: with `review_saves = true` in `config.toml`, `remember` from apps puts facts in the topic's `To review` section (grouped by their target section) and says so; `veilkeep review` lists them and `review accept|reject N ... | --all` moves them to their section or deletes them.
+- Forgetting a fact is `correct` with an empty `new` (documented; no new tool).
+
+- `search` MCP tool (the fifth tool): ranked snippets of the facts matching some words, with an optional `topic`, paged with `limit` (default 10, at most 50) and `offset`. Plain word matching, case- and accent-insensitive like tokenising; real names in the query match their placeholders (work apps: `work: true` entries only). One page holds at most 6,000 characters, and long facts are shown as a 300-character snippet around the match. Work apps never search private topics, and a private `topic=` is answered like a missing one. Every call is logged without the query.
+- Size caps for `read_persona`: a topic (or `core.md`) over 12,000 characters is cut at a line boundary with a note telling the app to use `search`. The overview shows a one-line summary per topic (its `description`, or its section names when it has none, at most 200 characters).
 - `veilkeep doctor`: checks the server binaries apps will start, the configured folders and data format, file permissions (on Windows it says they can't be verified and checks the vault's location), and for every installed app whether Veilkeep is registered with a command that exists. Each failed check prints a fix; exit code 1 if any check fails. Read-only.
 - `veilkeep disconnect <app>|--all [--dry-run]`: removes Veilkeep's entry, and the pre-rename `persona` entry when it runs `persona-mcp`, from an app's config (or `claude mcp remove` for Claude Code). Other servers and settings are kept, and the previous file is saved as `.bak`.
 - `veilkeep --version`.
@@ -47,6 +54,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `persona check` no longer reports false "readable by other users" problems on Windows.
 
 ### Changed
+- `veilkeep init` and other config writes keep settings other than the folder paths.
 - One local folder is the default setup; Syncthing is optional. `init` and `check` no longer flag folders outside Syncthing; `init` mentions syncing once, as a tip.
 - Topic front-matter is written in block style (one key per line) instead of `{description: …, private: true}`.
 - Renamed the project from persona to **Veilkeep**: Python package `veilkeep`, commands `veilkeep` and `veilkeep-mcp`, environment variables `VEILKEEP_*`, default folders `~/.config/veilkeep` and `~/.local/state/veilkeep`, and the MCP server name `veilkeep`. The MCP tool names (`read_persona`, `remember`, `correct`, `write_for_real`) are unchanged.

@@ -13,6 +13,7 @@ Front-matter is optional; three keys are used:
 from __future__ import annotations
 
 import difflib
+import json
 import os
 import re
 import secrets
@@ -20,6 +21,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -242,8 +244,67 @@ def write_lock(state_dir: Path, timeout: float = 30.0) -> Iterator[None]:
         raise VeilkeepError("another veilkeep write is in progress; try again in a moment") from None
 
 
+# --- change log ---------------------------------------------------------------------
+# Every save made while `recording(state_dir, source)` is active appends one line to
+# <state_dir>/changes.jsonl: the topic, what made the change, and the whole file before and
+# after (tokenised text, as stored). It is per device (the state dir is never synced), append
+# only, and is what `veilkeep undo` restores from. See history.py.
+CHANGES_FILE = "changes.jsonl"
+_RECORDING: ContextVar[tuple[Path, str] | None] = ContextVar("veilkeep_recording", default=None)
+
+
+@contextmanager
+def recording(state_dir: Path, source: str) -> Iterator[None]:
+    token = _RECORDING.set((state_dir, source))
+    try:
+        yield
+    finally:
+        _RECORDING.reset(token)
+
+
+def _record(name: str, before: str | None, after: str | None, **extra) -> None:
+    active = _RECORDING.get()
+    if active is None or before == after:
+        return
+    state_dir, source = active
+    from veilkeep.config import hostname  # config imports store, so import here
+
+    ensure_private_dir(state_dir)
+    entry = {
+        "id": secrets.token_hex(6),
+        "ts": datetime.now().isoformat(timespec="seconds"),
+        "device": hostname(),
+        "source": source,
+        "topic": name,
+        "before": before,
+        "after": after,
+        **extra,
+    }
+    fd = os.open(state_dir / CHANGES_FILE, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def _current(path: Path) -> str | None:
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
 def save(topic: Topic) -> None:
-    atomic_write(topic.path, topic.render())
+    text = topic.render()
+    before = _current(topic.path) if _RECORDING.get() else None
+    atomic_write(topic.path, text)
+    _record(topic.name, before, text)
+
+
+def restore(data_dir: Path, name: str, text: str | None, **extra) -> None:
+    """Put a topic file back to an earlier exact text (None: the file did not exist). Recorded."""
+    path = topic_path(data_dir, name)
+    before = _current(path)
+    if text is None:
+        path.unlink(missing_ok=True)
+    else:
+        atomic_write(path, text)
+    _record(name, before, text, **extra)
 
 
 # --- facts inside a topic body ---------------------------------------------------
@@ -300,3 +361,83 @@ def replace_fact(body: str, old: str, new: str) -> str:
     else:
         del lines[matches[0]]
     return "\n".join(lines)
+
+
+# --- the review queue ("## To review") ---------------------------------------------
+# With `review_saves = true` in config.toml, facts saved by apps wait in the topic's
+# "## To review" section, grouped under "### <target section>", until `veilkeep review`
+# accepts (moves them to the target section) or rejects (deletes) them. Bullets typed there
+# by hand, or moved there by `migrate`, have no target and go to DEFAULT_SECTION.
+
+
+@dataclass
+class ReviewItem:
+    line: int     # index in body.split("\n")
+    target: str   # the section it goes to when accepted ("" means DEFAULT_SECTION)
+    text: str
+
+
+def review_items(body: str) -> list[ReviewItem]:
+    lines = body.split("\n")
+    bounds = _section_range(lines, TO_REVIEW)
+    if bounds is None:
+        return []
+    items, target = [], ""
+    for i in range(bounds[0] + 1, bounds[1]):
+        if lines[i].startswith("### "):
+            target = lines[i][4:].strip()
+        elif lines[i].startswith("- ") and lines[i][2:].strip():
+            items.append(ReviewItem(i, target, lines[i][2:].strip()))
+    return items
+
+
+def _render_review(items: list[tuple[str, str]]) -> list[str]:
+    if not items:
+        return []
+    out = ["## " + TO_REVIEW, ""]
+    order: list[str] = []
+    for target, _ in items:
+        if target not in order:
+            order.append(target)
+    for target in sorted(order, key=lambda t: t != ""):  # untargeted bullets first, without a heading
+        if target:
+            out += [f"### {target}", ""]
+        out += [f"- {text}" for t, text in items if t == target] + [""]
+    return out
+
+
+def _replace_review(body: str, items: list[tuple[str, str]]) -> str:
+    lines = body.rstrip("\n").split("\n") if body.strip() else []
+    bounds = _section_range(lines, TO_REVIEW)
+    block = _render_review(items)
+    if bounds is None:
+        if not block:
+            return body
+        lines += [""] + block
+    else:
+        start, end = bounds
+        while start > 0 and not lines[start - 1].strip():
+            start -= 1
+        tail = lines[end:]
+        lines = lines[:start] + ([""] + block if block else []) + ([""] + tail if tail else [])
+    text = "\n".join(lines).strip("\n")
+    return re.sub(r"\n{3,}", "\n\n", text) + "\n"
+
+
+def add_review_fact(body: str, target: str, text: str) -> str:
+    """Queue a fact in "## To review" under "### <target>". Raises on duplicates."""
+    bullet = f"- {text.strip()}"
+    lines = body.split("\n")
+    bounds = _section_range(lines, target)
+    if bounds and any(lines[i].rstrip() == bullet for i in range(bounds[0] + 1, bounds[1])):
+        raise VeilkeepError("already saved")
+    items = [(item.target, item.text) for item in review_items(body)]
+    if any(t == text.strip() for _, t in items):
+        raise VeilkeepError("already waiting for review")
+    return _replace_review(body, items + [(target, text.strip())])
+
+
+def take_review_item(body: str, item: ReviewItem) -> str:
+    """The body without one queued fact (the review section disappears when it empties)."""
+    rest = [(i.target, i.text) for i in review_items(body) if i.line != item.line]
+    return _replace_review(body, rest)

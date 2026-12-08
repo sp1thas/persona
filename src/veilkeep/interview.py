@@ -1,6 +1,6 @@
 """The `interview` MCP prompt: a guided conversation that fills the topics through `remember`.
 
-It is a prompt, not a tool: the server still has exactly four tools. The app receives these
+It is a prompt, not a tool: the server still has exactly five tools. The app receives these
 instructions, asks the user questions topic by topic and saves every answer with the normal
 `remember` tool, so tokenising and candidate detection apply as for any other fact.
 

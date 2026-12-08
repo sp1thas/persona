@@ -201,18 +201,51 @@ def _toml_str(value: Path | str) -> str:
     return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _toml_value(value: object) -> str | None:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        return str(value)
+    if isinstance(value, str | Path):
+        return _toml_str(value)
+    return None  # tables and lists are not written back; config.toml has none
+
+
+PATH_KEYS = ("data_dir", "vault_dir", "state_dir")
+
+
 def write_config(
     path: Path,
     data_dir: Path | None = None,
     vault_dir: Path | None = None,
     state_dir: Path | None = None,
 ) -> dict:
-    """Merge the given keys into the config file and return the result."""
+    """Merge the given keys into the config file and return the result. Other settings are kept."""
     cfg = read_config(path)
     for key, value in (("data_dir", data_dir), ("vault_dir", vault_dir), ("state_dir", state_dir)):
         if value is not None:
             cfg[key] = str(value)
     lines = ["# veilkeep config (per device). See docs/setup.md."]
-    lines += [f"{key} = {_toml_str(cfg[key])}" for key in ("data_dir", "vault_dir", "state_dir") if key in cfg]
+    lines += [f"{key} = {_toml_str(cfg[key])}" for key in PATH_KEYS if key in cfg]
+    for key, value in cfg.items():
+        rendered = _toml_value(value)
+        if key not in PATH_KEYS and rendered is not None:
+            lines.append(f"{key} = {rendered}")
     atomic_write(path, "\n".join(lines) + "\n", mode=0o600)
     return cfg
+
+
+def setting(paths: Paths, key: str, default: object = None) -> object:
+    """An optional setting from the config file, re-read on every call (so no restart is needed)."""
+    try:
+        return read_config(paths.config_file).get(key, default)
+    except (OSError, tomllib.TOMLDecodeError):
+        return default
+
+
+def flag(paths: Paths, key: str) -> bool:
+    """A true/false setting; anything but `true` (or "true", "yes", "on", 1) is false."""
+    value = setting(paths, key, False)
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "yes", "on", "1"}
+    return value is True or value == 1

@@ -6,32 +6,49 @@
  app (Claude Code, Desktop, Cursor, …)
    │  MCP over stdio: veilkeep-mcp [--work]
    ▼
- veilkeep-mcp ── read_persona · remember · correct · write_for_real
+ veilkeep-mcp ── read_persona · search · remember · correct · write_for_real
    │
    ├─ data/   core.md, topics/*.md       facts with {{PLACEHOLDERS}} only
    ├─ vault/  tokens.yaml                 {{PLACEHOLDER}} → real value
-   └─ state/  access.jsonl, outbox/       per device, not synced
+   └─ state/  access.jsonl, changes.jsonl, outbox/   per device, not synced
 ```
 
 The code lives in `src/veilkeep/`:
 
 | File | Responsibility |
 |---|---|
-| `api.py` | The four operations: read, remember, correct, write_for_real |
+| `api.py` | The five operations: read, search, remember, correct, write_for_real |
 | `server.py` | `veilkeep-mcp`: exposes the operations as MCP tools, logs every call, offers the `interview` prompt |
 | `interview.py` | The text of the `interview` prompt, built from the topic templates |
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
 | `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
 | `config.py` | Folder resolution and safety checks |
-| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `--version` |
-| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py` | One file per CLI command |
+| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`, `--version` |
+| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py`, `export.py`, `history.py` (`undo`), `review.py` | One file per CLI command |
 | `guard.py` | Leak guard: pre-commit hook for this repo, `--all` mode for CI |
 
 ## Data flows
 
-**Reading.** `read_persona()` returns `core.md` plus the list of topics with their
-descriptions and fact counts. `read_persona(topic)` returns one topic. In work mode,
-private topics are left out of the list and refused when asked for.
+**Reading.** `read_persona()` returns `core.md` plus the list of topics with a one-line
+summary (the front-matter `description`, or the topic's section names when it has none, cut at
+200 characters) and fact counts. `read_persona(topic)` returns one topic. A topic (or `core.md`)
+longer than 12,000 characters is cut at a line boundary, with a note saying how many facts were
+left out and telling the app to use `search`. In work mode, private topics are left out of the
+list and refused when asked for.
+
+**Searching.** `search(query, topic?, limit?, offset?)` returns facts that match the query's
+words, best first, each with its topic and section. Matching is plain word matching on the
+same folded text as tokenising (case, accents and final sigma ignored), no embeddings: a whole
+word counts 3, a word prefix 1 (`garden` finds `gardening`), a word in the topic or section name
+adds 1, and facts that contain every word rank first. Known real names in the query are first
+replaced by their placeholders, so `Robin` finds facts about `{{PARTNER}}`; work apps use only
+`work: true` vault entries for this, so a search can't reveal which private value is behind a
+token. Results come in pages: `limit` (default 10, at most 50) and `offset`; the reply says the
+next offset when there are more. A fact longer than 300 characters is shown as a snippet around
+the first match, and one page never holds more than 6,000 characters of snippets. In work mode
+private topics are never searched, and `topic=` naming a private topic gets the same answer as
+a topic that doesn't exist. The access log records the number of words, matches, the offset and
+the topics that matched, never the query.
 
 **Saving.** `remember(topic, fact, section?, new_names?)`:
 1. Stores any `new_names` in the vault (refusing to reuse a placeholder for a different value).
@@ -50,8 +67,34 @@ private topics are left out of the list and refused when asked for.
 4. Appends it as a bullet under the section (default `## Notes`), creating the topic or
    section if needed, and refusing exact duplicates.
 
-There's no approval step: the app reports what it saved, you review in your editor, and
-Syncthing's file versioning is the undo.
+By default there's no approval step: the app reports what it saved and you review in your
+editor. Two optional safety nets:
+
+- **Review queue.** With `review_saves = true` in `config.toml`, facts saved by apps wait in the
+  topic's `## To review` section, under a `### <section>` heading for the section the app chose,
+  and the app is told the fact is queued. `veilkeep review` lists them with numbers;
+  `veilkeep review accept 1 3` moves facts to their section (re-tokenised with the current
+  vault), `veilkeep review reject 2` deletes them, `--all` does every one. Bullets you put in
+  `## To review` by hand go to `## Notes` when accepted. Queued facts went through the same
+  tokenising and candidate checks as any save.
+- **Change log and undo.** Every change made on a device by `remember`, `correct`,
+  `check --fix`, `migrate`, `review` and `undo` is appended to `state/changes.jsonl` (see below).
+  `veilkeep undo [topic]` puts the topic (default: the most recently changed one) back to its
+  exact text before the last change not yet undone; running it again walks further back.
+  `veilkeep undo --list` shows what can be undone. If the file changed since (edited by hand or
+  synced from another device), undo refuses unless `--force`; the overwritten text stays in the
+  log. Undoing the creation of a topic removes its file. Syncthing's file versioning remains a
+  second, cross-device undo.
+
+**Forgetting.** There is no separate tool: an app forgets a fact with `correct(topic, old)` and
+an empty `new`. From the command line, delete the line in your editor or `veilkeep undo` a save.
+
+**Exporting.** `veilkeep export DEST` copies `core.md` and every topic, tokenised exactly as
+stored, to a new folder (or to a `.zip` archive when `DEST` ends in `.zip`), owner-only. The
+vault is left out unless you pass `--with-vault`, which prints a warning: the export then holds
+every real value in plaintext (an encrypted vault is copied as `tokens.yaml.age`, still encrypted
+with the key in your keychain). Exports are refused inside a git repository, this code repo and
+the data or vault folders.
 
 **Interviewing.** The server offers one MCP prompt, `interview(topic?)`. It returns
 instructions, not data: the app should read what is already saved, ask the user a few
@@ -62,7 +105,7 @@ questions at a time topic by topic (the outline comes from the bundled templates
 tokenising and checks as any other fact. Building the prompt reads no config or personal files.
 The work server offers it too, restricted to non-private templates; its text says that work
 apps can't add `new_names`, and asking it for a private topic returns a short refusal. It is a
-prompt rather than a fifth tool, so the tool list stays at four.
+prompt rather than a sixth tool, so the tool list stays at five.
 
 **Correcting.** `correct(topic, old, new)` finds the bullet that matches `old` exactly
 (after tokenizing it) and replaces it, or removes it if `new` is empty.
@@ -89,6 +132,7 @@ migrate` upgrades older ones.
 data_dir = "/Users/me/sync/veilkeep/data"
 vault_dir = "/Users/me/sync/veilkeep/vault"
 state_dir = "/Users/me/.local/state/veilkeep"   # optional, this is the default
+review_saves = true                              # optional: queue saves from apps for `veilkeep review`
 ```
 
 Environment variables `VEILKEEP_DATA_DIR`, `VEILKEEP_VAULT_DIR`, `VEILKEEP_STATE_DIR` and
@@ -142,7 +186,20 @@ encryption off, edit, and turn it on again. See [setup](setup.md#encrypting-the-
 
 ```json
 {"ts": "2026-11-09T10:21:44", "mode": "work", "tool": "read_persona", "topic": "career"}
+{"ts": "2026-11-09T10:22:05", "mode": "work", "tool": "search", "topic": null, "terms": 2, "total": 3, "offset": 0, "returned": 3, "topics": ["career"]}
 ```
+
+### Change log: `state/changes.jsonl`
+
+One JSON line per change on this device, appended and never rewritten (`600`):
+
+```json
+{"id": "3f2a9c1b7d4e", "ts": "2026-11-09T10:25:12", "device": "laptop", "source": "remember", "topic": "career", "before": "---\nformat: 2\n…", "after": "---\nformat: 2\n…"}
+```
+
+`before` and `after` are the whole topic file (tokenised, as stored; `null` when the file did not
+exist). An `undo` line also has `undoes` with the id it reverted. The log grows with every change
+and isn't rotated, since undo needs it; delete it to start over (you lose the undo history).
 
 ## Design choices
 
@@ -151,7 +208,7 @@ encryption off, edit, and turn it on again. See [setup](setup.md#encrypting-the-
 | MCP tools (plus one optional prompt), stdio only | Every MCP app supports tools; the `interview` prompt is a convenience for apps that show prompts; nothing listens on the network |
 | Usage rules in the server's instructions and tool descriptions | No per-app instruction files to install or keep in sync |
 | Tokenizing in the server, not the model | Known names are caught every time, whatever the app does |
-| Save first, review later | Fewer interruptions; files are plain text and versioned by Syncthing |
+| Save first, review later (queue optional) | Fewer interruptions by default; `review_saves` for people who want to approve saves; `undo` and Syncthing versioning for mistakes |
 | Two access levels (personal, work) | Covers the real need without a policy file |
 | Config and files re-read on every call | Changes from other devices apply immediately |
 | Temp file + rename for every write | Syncthing never syncs a half-written file |
