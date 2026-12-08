@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Release workflow: a signed `v*` tag builds, smoke-tests and attests the package and publishes it to PyPI through trusted publishing (no stored token), then creates the GitHub release. See RELEASING.md. Install docs now use `uv tool install veilkeep`, `uvx` and `pipx`; `just` is only a development convenience.
 - Data format version marker: topic front-matter and `tokens.yaml` carry `format: 2`, added on every write. Files without it load as format 2, so existing data needs no action. Files in a newer format are refused with a clear "upgrade veilkeep" message by the MCP tools, `check`, `migrate` and the leak guard; older ones point to `veilkeep migrate`. `migrate` is now a framework of ordered steps (format N to N+1) with a backup first; the first-layout conversion is step 1 to 2. Documented in `docs/format.md`.
 - Tokenisation edge-case tests (overlaps, values under the minimum length, Unicode, regex-special characters) and a benchmark corpus (`tests/data/tokenisation_corpus.yaml`) whose score is printed in the CI run summary.
 - Candidate detection: `remember` and `correct` refuse a fact that still holds an untokenised name, email, phone number or IBAN, list the candidates and save nothing until the app tokenises them (`new_names`) or confirms them as written (`keep`).
