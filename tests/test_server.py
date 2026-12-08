@@ -41,3 +41,14 @@ def test_write_for_real_never_returns_real_values(paths):
     message = call(build(paths), "write_for_real", text="Hi {{PARTNER}}", to="file", name="greeting")
     assert "Robin" not in message
     assert (paths.state_dir / "outbox" / "greeting.txt").read_text(encoding="utf-8") == "Hi Robin Example"
+
+
+def test_work_mode_enforced_for_correct_and_write_for_real_through_the_server(paths):
+    work = build(paths, work=True)
+    private = call(work, "correct", topic="family", old="x", new="y")
+    missing = call(work, "correct", topic="no-such-topic", old="x", new="y")
+    assert private == missing.replace("no-such-topic", "family")  # a private topic looks missing
+    out = call(work, "write_for_real", text="Hi {{PARTNER}}", to="file", name="x")
+    assert out.startswith("Not written") and "Robin" not in out
+    assert not (paths.state_dir / "outbox" / "x.txt").exists()
+
