@@ -139,6 +139,7 @@ The full documentation is published at **<https://sp1thas.github.io/veilkeep/>**
 - [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
 - [docs/format.md](docs/format.md): data format versions and migrations
 - [docs/security.md](docs/security.md): what is protected and what isn't
+- [docs/comparison.md](docs/comparison.md): how Veilkeep compares with other memory tools for AI apps (as of 2026-12, with sources)
 - [docs/limits.md](docs/limits.md): honest limits: placeholders hide names, not context, and the AI vendor sees what you type
 - [docs/upgrading.md](docs/upgrading.md): upgrading from 0.1 / persona
 
