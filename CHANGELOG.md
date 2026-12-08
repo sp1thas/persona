@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Releases no longer depend on PyPI: the GitHub release (package files, SBOM, attestations) is created from the build, and the PyPI job runs only when the `PUBLISH_PYPI` repository variable is `true`. Install docs say how to install from GitHub until the package is on PyPI.
+
 ### Added
 - Documentation and landing site at https://sp1thas.github.io/veilkeep/ (Astro Starlight in `site/`, deployed to GitHub Pages from `main`). The pages are generated from `docs/` and the README at build time, so those stay the single source. Linked from the README and the package's `Documentation` URL.
 
