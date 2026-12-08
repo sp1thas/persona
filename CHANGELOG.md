@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Candidate detection: `remember` and `correct` refuse a fact that still holds an untokenised name, email, phone number or IBAN, list the candidates and save nothing until the app tokenises them (`new_names`) or confirms them as written (`keep`).
 - Accent-insensitive, case-folded matching (Unicode NFKD): Greek accents, capitals and final sigma, and composed or decomposed forms, are found and replaced. Whole-word boundaries are unchanged; no stemming.
 - MIT licence and package metadata (authors, keywords, classifiers, project URLs).
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.

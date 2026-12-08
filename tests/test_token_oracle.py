@@ -10,7 +10,7 @@ def _work_remember(paths, fact, **kw):
 
 
 def test_work_mode_never_matches_a_private_value(paths):
-    result = _work_remember(paths, "Robin Example likes jazz")
+    result = _work_remember(paths, "Robin Example likes jazz", keep=["Robin Example"])
     assert "{{PARTNER}}" not in result["saved"]  # the token is not revealed to the caller
     assert "PARTNER" not in json.dumps(result)
 
@@ -39,5 +39,13 @@ def test_work_apps_cannot_add_names_so_collisions_cannot_be_probed(paths):
 
 def test_correct_in_work_mode_does_not_acknowledge_private_values(paths):
     api.remember(paths, "work-notes", "Weekly sync on Mondays", work=True)
-    result = api.correct(paths, "work-notes", "Weekly sync on Mondays", "Weekly sync with Robin Example on Mondays", work=True)
+    result = api.correct(paths, "work-notes", "Weekly sync on Mondays", "Weekly sync with Robin Example on Mondays", keep=["Robin Example"], work=True)
     assert "PARTNER" not in json.dumps(result)
+
+
+def test_candidate_refusal_is_identical_for_private_and_unknown_values(paths):
+    """The proposal never depends on the vault, so it can't reveal that a value is stored."""
+    for text in ("Robin Example likes jazz", "Zed Quux likes jazz"):
+        with pytest.raises(api.Unconfirmed) as exc:
+            _work_remember(paths, text)
+        assert "PARTNER" not in str(exc.value)
