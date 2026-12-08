@@ -25,6 +25,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - The clipboard is cleared 60 seconds after `write_for_real` fills it, only if it still holds that text. Set `VEILKEEP_CLIPBOARD_CLEAR_SECONDS` to change the delay, or `0` to turn it off.
 
 ### Fixed
+- `veilkeep connect` run through `uvx` registers `uvx --from veilkeep veilkeep-mcp` (or `veilkeep-work-mcp`) instead of an absolute path into uv's cache, which broke once the cache was cleaned. Persistent installs (tool, pipx, venv, editable) still register the absolute path of the binary next to the running CLI. The Codex config now escapes the command, so Windows paths are valid TOML.
+- The "data must live outside the code repo" check only applies when running from a source checkout (editable install); an installed wheel no longer derives a bogus repo root from site-packages.
 - `remember`'s `section` is reduced to one plain line (no newlines, `#` headings or markup, at most 60 characters), so an app can no longer inject headings into a topic file.
 - `veilkeep check` now also scans front-matter (for example a topic `description`) for real names, and `--fix` tokenises it.
 - Input limits with clear errors: facts and corrections up to 2,000 characters, `new_names` up to 20 entries with values up to 200 characters.

@@ -28,8 +28,28 @@ def test_rejects_data_inside_git_repo(tmp_path):
 
 
 def test_rejects_data_inside_code_repo():
+    assert config.REPO_ROOT is not None  # the tests run from the repo (an editable install)
     with pytest.raises(config.ConfigError):
         config.resolve(data_dir=str(config.REPO_ROOT / "examples" / "data"))
+
+
+def test_source_checkout_only_for_a_repo_layout(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "src" / "veilkeep").mkdir(parents=True)
+    (repo / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    assert config.source_checkout(repo / "src" / "veilkeep" / "config.py") == repo.resolve()
+    # An installed wheel: site-packages/veilkeep/config.py, no src/ and no pyproject.toml.
+    wheel = tmp_path / "venv" / "lib" / "python3.13" / "site-packages" / "veilkeep" / "config.py"
+    assert config.source_checkout(wheel) is None
+    # A src/ layout without the project file is not a checkout either.
+    (repo / "pyproject.toml").unlink()
+    assert config.source_checkout(repo / "src" / "veilkeep" / "config.py") is None
+
+
+def test_installed_wheel_skips_the_code_repo_check(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "REPO_ROOT", None)
+    (tmp_path / "data").mkdir()
+    assert config.resolve(data_dir=str(tmp_path / "data")).data_dir == tmp_path / "data"
 
 
 def test_rejects_nested_vault(tmp_path):

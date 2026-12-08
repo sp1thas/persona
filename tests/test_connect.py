@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tomllib
 from pathlib import PurePath
 
 import pytest
@@ -131,3 +132,80 @@ def test_claude_code_registers_and_reports_failures(monkeypatch):
     fail["on"] = True
     with pytest.raises(RuntimeError, match="boom"):
         connect.connect("claude-code")
+
+
+# --- what gets registered, per install shape --------------------------------------------
+
+
+def _install(monkeypatch, tmp_path, prefix: str, *, which: dict | None = None, cache: str = "cache/uv"):
+    """Pretend the CLI runs from `prefix`, with uv's cache at `cache` (both under tmp_path)."""
+    root = tmp_path / prefix
+    bindir = root / ("Scripts" if connect.sys.platform == "win32" else "bin")
+    bindir.mkdir(parents=True, exist_ok=True)
+    for name in ("python", "veilkeep-mcp", "veilkeep-work-mcp"):
+        (bindir / name).write_text("", encoding="utf-8")
+    monkeypatch.setattr(connect.sys, "prefix", str(root))
+    monkeypatch.setattr(connect.sys, "executable", str(bindir / "python"))
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / cache))
+    found = which or {}
+    monkeypatch.setattr(connect.shutil, "which", lambda name: found.get(name))
+    return bindir
+
+
+def test_editable_or_venv_install_registers_the_absolute_path(tmp_path, monkeypatch):
+    bindir = _install(monkeypatch, tmp_path, "checkout/.venv")
+    assert not connect.is_ephemeral_install()
+    assert connect.server_invocation() == (str(bindir / "veilkeep-mcp"), [])
+    assert connect.server_invocation(work=True) == (str(bindir / "veilkeep-work-mcp"), [])
+
+
+def test_tool_install_registers_the_absolute_path(tmp_path, monkeypatch):
+    bindir = _install(monkeypatch, tmp_path, "share/uv/tools/veilkeep", which={"uvx": "/usr/bin/uvx"})
+    assert not connect.is_ephemeral_install()
+    assert connect.server_command() == [str(bindir / "veilkeep-mcp")]
+
+
+def test_uvx_install_registers_uvx_not_the_cache_path(tmp_path, monkeypatch):
+    _install(monkeypatch, tmp_path, "cache/uv/archive-v0/abc123", which={"uvx": "/opt/bin/uvx"})
+    assert connect.is_ephemeral_install()
+    assert connect.server_invocation() == ("/opt/bin/uvx", ["--from", "veilkeep", "veilkeep-mcp"])
+    assert connect.server_command(work=True) == ["/opt/bin/uvx", "--from", "veilkeep", "veilkeep-work-mcp"]
+
+
+def test_uvx_install_is_detected_even_with_a_moved_cache(tmp_path, monkeypatch):
+    # UV_CACHE_DIR points elsewhere, but the environment has uv's cache layout.
+    _install(monkeypatch, tmp_path, "elsewhere/archive-v0/abc123", cache="other-cache")
+    assert connect.is_ephemeral_install()
+    assert connect.server_invocation() == ("uvx", ["--from", "veilkeep", "veilkeep-mcp"])  # uvx not found: bare name
+
+
+def test_uv_cache_dir_defaults(monkeypatch, tmp_path):
+    monkeypatch.delenv("UV_CACHE_DIR", raising=False)
+    monkeypatch.setattr(connect.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    assert connect._uv_cache_dir() == tmp_path / "xdg" / "uv"
+    monkeypatch.setattr(connect.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert connect._uv_cache_dir() == tmp_path / "local" / "uv" / "cache"
+
+
+def test_missing_sibling_falls_back_to_path_lookup(tmp_path, monkeypatch):
+    monkeypatch.setattr(connect.sys, "prefix", str(tmp_path / "py"))
+    monkeypatch.setattr(connect.sys, "executable", str(tmp_path / "py" / "bin" / "python"))
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr(connect.shutil, "which", lambda name: f"/usr/local/bin/{name}")
+    assert connect.server_invocation() == ("/usr/local/bin/veilkeep-mcp", [])
+    monkeypatch.setattr(connect.shutil, "which", lambda name: None)
+    assert connect.server_invocation() == ("veilkeep-mcp", [])
+
+
+def test_uvx_registration_in_each_config_format(targets, tmp_path, monkeypatch):
+    _install(monkeypatch, tmp_path, "cache/uv/archive-v0/abc123", which={"uvx": "C:\\Users\\a\\uvx.exe"})
+    connect.connect("cursor", work=True)
+    entry = json.loads(targets["cursor"].read_text())["mcpServers"]["veilkeep"]
+    assert entry == {"command": "C:\\Users\\a\\uvx.exe", "args": ["--from", "veilkeep", "veilkeep-work-mcp"]}
+    connect.connect("codex")
+    parsed = tomllib.loads(targets["codex"].read_text())  # Windows backslashes stay valid TOML
+    assert parsed["mcp_servers"]["veilkeep"] == {"command": "C:\\Users\\a\\uvx.exe", "args": ["--from", "veilkeep", "veilkeep-mcp"]}
+    message = connect.connect("claude-code", dry_run=True)
+    assert message.splitlines()[0].endswith("-- C:\\Users\\a\\uvx.exe --from veilkeep veilkeep-mcp")
