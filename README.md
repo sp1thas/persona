@@ -1,5 +1,7 @@
 # Veilkeep
 
+<!-- mcp-name: io.github.sp1thas/veilkeep -->
+
 _Formerly "persona"._ The old `persona` commands and `PERSONA_*` variables still work for now; see the changelog.
 
 One personal context for all your AI apps (Claude Code, Claude Desktop, Cursor, Codex,

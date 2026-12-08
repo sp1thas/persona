@@ -1,0 +1,31 @@
+# Smithery listing: Veilkeep is a LOCAL stdio server. It reads topic files and the vault from
+# folders on the user's own machine, so it must never be deployed as a hosted server.
+# Users run `uvx veilkeep init` once to choose those folders. See docs/listings.md.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      work:
+        type: boolean
+        default: false
+        description: Work mode. Starts veilkeep-work-mcp, which hides private topics and private names.
+      dataDir:
+        type: string
+        description: Folder with your topic files. Optional; defaults to the folder saved by `veilkeep init`.
+      vaultDir:
+        type: string
+        description: Folder with the vault. Optional; defaults to the folder saved by `veilkeep init`.
+  commandFunction: |-
+    (config) => {
+      const env = {};
+      if (config.dataDir) env.VEILKEEP_DATA_DIR = config.dataDir;
+      if (config.vaultDir) env.VEILKEEP_VAULT_DIR = config.vaultDir;
+      return {
+        command: "uvx",
+        args: config.work ? ["--from", "veilkeep", "veilkeep-work-mcp"] : ["veilkeep", "serve"],
+        env,
+      };
+    }
+  exampleConfig:
+    work: false

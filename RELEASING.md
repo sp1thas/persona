@@ -17,8 +17,10 @@ Releases are cut from `main` by pushing a signed tag. `.github/workflows/release
 
 ## Steps
 
-1. Bump the version in `pyproject.toml` and `src/veilkeep/__init__.py` (PEP 440, e.g.
-   `0.9.0b1`), move the CHANGELOG's Unreleased entries under `## [0.9.0b1]`, update
+1. Bump the version in `pyproject.toml`, `src/veilkeep/__init__.py` and `server.json` (PEP 440, e.g.
+   `0.9.0b1`; in `server.json` the package `version` is the same and the top-level `version` is
+   its semver spelling, `0.9.0-beta.1`; `tests/test_listings.py` checks they agree), move the
+   CHANGELOG's Unreleased entries under `## [0.9.0b1]`, update
    `docs/upgrading.md` if anything needs action from users, and merge that through a pull
    request.
 2. Tag and push from an up-to-date `main`:
@@ -28,6 +30,8 @@ Releases are cut from `main` by pushing a signed tag. `.github/workflows/release
    ```
 
 3. Approve the `pypi` environment deployment if the environment requires a reviewer.
+4. Once the release is on PyPI, publish the new version to the official MCP registry:
+   `mcp-publisher publish` (see `docs/listings.md`).
 
 ## One-time PyPI setup (owner)
 
