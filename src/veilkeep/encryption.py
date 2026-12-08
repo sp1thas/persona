@@ -120,12 +120,19 @@ def _require_identity(vault_file: Path) -> Any:
     return _parse(identity)
 
 
+def _ciphertext(vault_file: Path) -> bytes:
+    """The file's bytes; armored text gets LF line endings back (text-mode writes on Windows,
+    editors and sync tools can turn them into CRLF, which the age armor parser rejects)."""
+    data = vault_file.read_bytes()
+    return data.replace(b"\r\n", b"\n") if data.lstrip().startswith(b"-----BEGIN AGE") else data
+
+
 def decrypt_file(vault_file: Path) -> str:
     """The plaintext of an encrypted vault, using the key from the keychain."""
     pyrage = _pyrage()
     identity = _require_identity(vault_file)
     try:
-        data = pyrage.decrypt(vault_file.read_bytes(), [identity])
+        data = pyrage.decrypt(_ciphertext(vault_file), [identity])
     except pyrage.DecryptError as exc:
         raise VeilkeepError(f"can't decrypt {vault_file} with the key in this device's keychain ({exc})") from None
     try:
@@ -146,7 +153,7 @@ def _verify(vault_file: Path, identity: str) -> None:
     """Fail unless `identity` opens the existing encrypted vault."""
     pyrage = _pyrage()
     try:
-        pyrage.decrypt(vault_file.read_bytes(), [_parse(identity)])
+        pyrage.decrypt(_ciphertext(vault_file), [_parse(identity)])
     except pyrage.DecryptError:
         raise VeilkeepError(f"that key does not open {vault_file}; nothing was changed") from None
 

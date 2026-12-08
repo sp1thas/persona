@@ -67,6 +67,13 @@ def test_encrypt_round_trips_and_removes_the_plaintext(paths, fake_keyring):
     assert Vault(paths.vault_file).values["NEIGHBOUR"] == "Fake Neighbour Person"
 
 
+def test_crlf_line_endings_still_decrypt(paths):
+    encrypt(paths)
+    raw = enc(paths).read_bytes().replace(b"\r\n", b"\n")
+    enc(paths).write_bytes(raw.replace(b"\n", b"\r\n"))
+    assert "PARTNER" in Vault(paths.vault_file).values
+
+
 def test_decrypt_turns_it_off_and_keeps_the_key(paths, fake_keyring):
     before = dict(Vault(paths.vault_file).values)
     encrypt(paths)
