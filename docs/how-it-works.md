@@ -24,7 +24,7 @@ The code lives in `src/veilkeep/`:
 | `config.py` | Folder resolution and safety checks |
 | `cli.py` | `init`, `connect`, `check`, `serve`, `migrate` |
 | `connect.py`, `check.py`, `migrate.py`, `scaffold.py` | One file per CLI command |
-| `guard.py` | Pre-commit hook for this repo |
+| `guard.py` | Leak guard: pre-commit hook for this repo, `--all` mode for CI |
 
 ## Data flows
 
