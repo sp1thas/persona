@@ -44,8 +44,23 @@ def _default(new: Path, legacy: Path) -> Path:
         return legacy
     return new
 
-# src/veilkeep/config.py -> repo root (only meaningful for editable installs)
-REPO_ROOT = Path(__file__).resolve().parents[2]
+
+def source_checkout(module_file: str | os.PathLike = __file__) -> Path | None:
+    """The Veilkeep code repo this module runs from, or None for an installed wheel.
+
+    Only an editable install (or running from a clone) has one: the module sits at
+    `<repo>/src/veilkeep/config.py` next to the repo's `pyproject.toml`. A wheel lives in
+    site-packages, where no such layout exists.
+    """
+    here = Path(module_file).resolve()
+    if len(here.parents) < 3 or here.parents[1].name != "src":
+        return None
+    root = here.parents[2]
+    return root if (root / "pyproject.toml").is_file() else None
+
+
+# Data must never live inside the code repo; there is none to protect in an installed wheel.
+REPO_ROOT = source_checkout()
 
 
 class ConfigError(Exception):
@@ -158,7 +173,7 @@ def _is_within(child: Path, parent: Path) -> bool:
 def check_location(name: str, path: Path, *, require_existing: bool = True) -> None:
     if require_existing and not path.is_dir():
         raise ConfigError(f"{name} does not exist: {path} (run `veilkeep init`)")
-    if _is_within(path, REPO_ROOT) and (REPO_ROOT / "pyproject.toml").exists():
+    if REPO_ROOT is not None and _is_within(path, REPO_ROOT):
         raise ConfigError(f"{name} must live outside the Veilkeep code repo: {path}")
     repo = git_root(path)
     if repo is not None:

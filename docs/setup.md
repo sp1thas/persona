@@ -69,6 +69,13 @@ veilkeep connect codex --work
 Add `--dry-run` to see the change first. Run `connect` again to switch an app between
 personal and work mode.
 
+What `connect` registers depends on how Veilkeep is installed:
+
+| Install | Registered command |
+|---|---|
+| `just setup`, `uv tool install veilkeep`, `pipx`, a virtualenv | The absolute path of `veilkeep-mcp` (or `veilkeep-work-mcp`), so GUI apps that don't see your shell `PATH` can start it |
+| `uvx veilkeep connect …` (a throwaway environment in uv's cache) | `uvx --from veilkeep veilkeep-mcp` (or `veilkeep-work-mcp`), with the absolute path of `uvx`. The cache path itself would break when the cache is cleaned; uvx rebuilds it on demand instead |
+
 Restart Claude Desktop or Cursor afterwards. Apps receive the usage rules from the server
 itself, so there are no instruction files to install.
 
