@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 - Documentation and landing site at https://sp1thas.github.io/veilkeep/ (Astro Starlight in `site/`, deployed to GitHub Pages from `main`). The pages are generated from `docs/` and the README at build time, so those stay the single source. Linked from the README and the package's `Documentation` URL.
 - `docs/limits.md`, "Honest limits": what the AI vendor still sees (everything you type, the facts apps read, real values in tool calls such as `new_names`), why placeholders hide names but not context, and what Veilkeep does and does not protect, with examples from the fake persona. Linked from the README, `docs/security.md` and the site.
+- `docs/comparison.md`: a dated comparison (as of 2026-12) with the official MCP memory server, Basic Memory, Mem0, OpenMemory, Supermemory, Zep/Graphiti and claude-mem, based on their public READMEs and docs, with sources and a list of cases where another tool fits better. Linked from the README and the site.
 
 ### Fixed
 - A sentence repeated in the work-mode row of `docs/security.md`.
