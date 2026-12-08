@@ -26,6 +26,7 @@ export default defineConfig({
           items: [
             { label: 'How it works', slug: 'how-it-works' },
             { label: 'Data format', slug: 'format' },
+            { label: 'Compatibility promise', slug: 'compatibility' },
             { label: 'Security and privacy', slug: 'security' },
             { label: 'What the vendor sees', slug: 'what-the-vendor-sees' },
             { label: 'Honest limits', slug: 'limits' },

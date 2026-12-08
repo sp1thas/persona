@@ -1,0 +1,6 @@
+# EXAMPLE vault with fake values, in the format 1 layout (no marker).
+BANK_MAIN: {value: Example Bank, note: day-to-day bank}
+CHILD_1: Sam Example
+CITY_HOME: Springfield
+EMPLOYER: Acme Analytics
+PARTNER: Robin Example

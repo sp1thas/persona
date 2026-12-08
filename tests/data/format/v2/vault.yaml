@@ -1,0 +1,15 @@
+# veilkeep vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.
+format: 2
+BANK_MAIN:
+  note: day-to-day bank
+  value: Example Bank
+CHILD_1: Sam Example
+CITY_HOME: Springfield
+EMPLOYER:
+  value: Acme Analytics
+  work: true
+OFFICE_CITY:
+  note: where the office is
+  value: Shelbyville
+  work: true
+PARTNER: Robin Example
