@@ -18,7 +18,8 @@ The code lives in `src/veilkeep/`:
 | File | Responsibility |
 |---|---|
 | `api.py` | The four operations: read, remember, correct, write_for_real |
-| `server.py` | `veilkeep-mcp`: exposes the operations as MCP tools, logs every call |
+| `server.py` | `veilkeep-mcp`: exposes the operations as MCP tools, logs every call, offers the `interview` prompt |
+| `interview.py` | The text of the `interview` prompt, built from the topic templates |
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
 | `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
 | `config.py` | Folder resolution and safety checks |
@@ -51,6 +52,17 @@ private topics are left out of the list and refused when asked for.
 
 There's no approval step: the app reports what it saved, you review in your editor, and
 Syncthing's file versioning is the undo.
+
+**Interviewing.** The server offers one MCP prompt, `interview(topic?)`. It returns
+instructions, not data: the app should read what is already saved, ask the user a few
+questions at a time topic by topic (the outline comes from the bundled templates in
+`src/veilkeep/templates/`: each topic's description and sections), and save every answer with
+`remember`. The text explains role-based placeholders with `new_names` for real values, and
+`keep` for public details that candidate detection flags, so answers go through the same
+tokenising and checks as any other fact. Building the prompt reads no config or personal files.
+The work server offers it too, restricted to non-private templates; its text says that work
+apps can't add `new_names`, and asking it for a private topic returns a short refusal. It is a
+prompt rather than a fifth tool, so the tool list stays at four.
 
 **Correcting.** `correct(topic, old, new)` finds the bullet that matches `old` exactly
 (after tokenizing it) and replaces it, or removes it if `new` is empty.
@@ -131,7 +143,7 @@ follows. Values shorter than 3 characters aren't tokenized automatically.
 
 | Choice | Why |
 |---|---|
-| MCP tools only, stdio only | Every MCP app supports tools; nothing listens on the network |
+| MCP tools (plus one optional prompt), stdio only | Every MCP app supports tools; the `interview` prompt is a convenience for apps that show prompts; nothing listens on the network |
 | Usage rules in the server's instructions and tool descriptions | No per-app instruction files to install or keep in sync |
 | Tokenizing in the server, not the model | Known names are caught every time, whatever the app does |
 | Save first, review later | Fewer interruptions; files are plain text and versioned by Syncthing |
