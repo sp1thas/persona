@@ -45,7 +45,7 @@ jobs:
           PY
       - name: No known vulnerabilities in runtime dependencies
         run: |
-          uv export --no-dev --no-emit-project --frozen --no-hashes -o requirements.txt
+          uv export --no-dev --all-extras --no-emit-project --frozen --no-hashes -o requirements.txt
           uvx pip-audit -r requirements.txt --disable-pip --no-deps
       - run: uv build
       - name: SBOM (CycloneDX)

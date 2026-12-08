@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.0b1] - 2026-12-08
+
+First beta. Upgrading from 0.1 or persona: see docs/upgrading.md.
+
 ### Added
 - Optional vault encryption (`pip install 'veilkeep[encrypt]'`, which adds `pyrage` and `keyring`): `veilkeep init --encrypt-vault` stores the vault as `tokens.yaml.age` (age, ASCII-armored) with its key in the OS keychain, one entry per vault folder, and prints the key once to save in a password manager. `--identity-file FILE` imports the key on another device (checked against the vault first); `--decrypt-vault` turns it off. The MCP tools, `check`, `migrate` and the commit guard read and write the encrypted vault transparently; `doctor` reports whether encryption is on and whether this device can open the vault. Plaintext stays the default and existing vaults load exactly as before. Threat model in `docs/security.md`.
 - Release pipeline for the beta: releases need a GitHub-verified signed tag, pass `pip-audit`, ship a CycloneDX SBOM with provenance attestations, take their notes from this changelog and are marked as pre-releases when they are one. Upgrade guide in `docs/upgrading.md`.
