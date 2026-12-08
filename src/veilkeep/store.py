@@ -3,8 +3,9 @@
     <data_dir>/core.md           the overview, always visible
     <data_dir>/topics/<name>.md  one file per topic
 
-Front-matter is optional; two keys are used:
+Front-matter is optional; three keys are used:
 
+    format: 2                    data format version (added on every write; see docs/format.md)
     description: one line shown in the topic list
     private: true                hidden from work tools (`veilkeep-mcp --work`)
 """
@@ -17,6 +18,7 @@ import re
 import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +34,65 @@ TMP_SUFFIX = ".veilkeep-tmp"
 
 class VeilkeepError(Exception):
     pass
+
+
+# --- data format version -----------------------------------------------------------
+# One number for every data file (topic front-matter `format:`, vault `format:`). Format 1
+# is the original layout (modules/, inbox/, policy.yaml), which never carried a marker; a
+# file without a marker is format 2, so existing files keep loading. Steps from one version
+# to the next live in `migrate.STEPS`.
+FORMAT_KEY = "format"
+FORMAT_VERSION = 2
+BASELINE_FORMAT = 2  # what a file without a marker is
+
+
+class FormatError(VeilkeepError):
+    """A data file whose format this version of veilkeep can't use as-is."""
+
+
+def file_format(raw: object, where: str) -> int:
+    """The format version a file declares (`raw` is its marker value, None when absent).
+
+    Refuses files newer than this version of veilkeep understands, with a readable message.
+    """
+    if raw is None:
+        return BASELINE_FORMAT
+    text = str(raw).strip()
+    if isinstance(raw, bool) or not text.isdigit() or int(text) < 1:
+        raise FormatError(f"{where}: `{FORMAT_KEY}: {raw}` is not a format version (expected a whole number like {FORMAT_VERSION})")
+    version = int(text)
+    if version > FORMAT_VERSION:
+        raise FormatError(
+            f"{where} uses data format {version}, but this version of veilkeep only understands formats up to "
+            f"{FORMAT_VERSION}. It was probably written by a newer veilkeep on another device: upgrade veilkeep "
+            f"here (for example `uv tool upgrade veilkeep`). The file was not changed."
+        )
+    return version
+
+
+# Set by `migrate` while step N -> N+1 runs: writes carry marker N+1 and older files load,
+# so a step can use load/save and Vault as usual. Newer files are still refused.
+_MIGRATING_TO: ContextVar[int | None] = ContextVar("veilkeep_migrating_to", default=None)
+
+
+@contextmanager
+def migrating_to(version: int) -> Iterator[None]:
+    token = _MIGRATING_TO.set(version)
+    try:
+        yield
+    finally:
+        _MIGRATING_TO.reset(token)
+
+
+def writing_format() -> int:
+    """The marker written on save: the current format, or a running migration step's target."""
+    target = _MIGRATING_TO.get()
+    return FORMAT_VERSION if target is None else target
+
+
+def require_current(version: int, where: str) -> None:
+    if version < FORMAT_VERSION and _MIGRATING_TO.get() is None:
+        raise FormatError(f"{where} uses the older data format {version}: run `veilkeep migrate` (it backs up first).")
 
 
 @dataclass
@@ -60,9 +121,8 @@ class Topic:
         return [lines[i][2:].strip() for i in range(bounds[0] + 1, bounds[1]) if lines[i].startswith("- ")]
 
     def render(self) -> str:
-        if not self.meta:
-            return self.body
-        meta = yaml.safe_dump(self.meta, sort_keys=False, allow_unicode=True, default_flow_style=None, width=10_000)
+        meta_dict = {FORMAT_KEY: writing_format(), **{k: v for k, v in self.meta.items() if k != FORMAT_KEY}}
+        meta = yaml.safe_dump(meta_dict, sort_keys=False, allow_unicode=True, default_flow_style=False, width=10_000)
         return f"---\n{meta}---\n{self.body}"
 
 
@@ -120,6 +180,7 @@ def load(data_dir: Path, name: str) -> Topic:
     if not path.exists():
         raise VeilkeepError(f"unknown topic {name!r}")
     meta, body = parse(path.read_text(encoding="utf-8"))
+    require_current(file_format(meta.pop(FORMAT_KEY, None), str(path)), str(path))
     return Topic(name=name, path=path, meta=meta, body=body)
 
 

@@ -80,7 +80,7 @@ Syncthing conflicts, and facts waiting in "To review" sections.
 | `veilkeep connect <app> [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor` or `codex` |
 | `veilkeep check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
 | `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
-| `veilkeep migrate` | Convert data from the first format (backup kept) |
+| `veilkeep migrate` | Upgrade data files to the current format (backup kept) |
 
 ## The four tools apps get
 
@@ -95,6 +95,7 @@ Syncthing conflicts, and facts waiting in "To review" sections.
 
 - [docs/setup.md](docs/setup.md): setup in detail, Syncthing, each app, another device, troubleshooting
 - [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
+- [docs/format.md](docs/format.md): data format versions and migrations
 - [docs/security.md](docs/security.md): what is protected and what isn't
 
 ## Development

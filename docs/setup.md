@@ -135,4 +135,5 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 | `--client is no longer supported` in an app's log | The app still has the old setup: run `veilkeep connect <app>` again |
 | A topic reads as "no topic" in one app but exists | That app is in work mode and the topic is `private: true`. Remove `private: true`, or reconnect the app without `--work` |
 | `check` lists `sync-conflict` files | Syncthing saw the same file changed on two devices. Merge the copy into the original, then delete it |
-| Old-format files found | Run `veilkeep migrate` |
+| Old-format files found, or `uses the older data format` | Run `veilkeep migrate` |
+| `uses data format N, but this version of veilkeep only understands formats up to …` | Another device runs a newer Veilkeep: upgrade this one (`uv tool upgrade veilkeep`) |

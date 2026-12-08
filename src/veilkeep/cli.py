@@ -79,7 +79,7 @@ def cmd_migrate(args):
     if not result["migrated"]:
         print("Nothing to migrate: the data is already in the current format.")
         return
-    print(f"Migrated. Backup of the old layout: {result['backup']}\n")
+    print(f"Migrated from data format {result['from_format']} to {result['to_format']}. Backup: {result['backup']}\n")
     for t in result["topics"]:
         print(f"  {t['topic']:<14} {'private' if t['private'] else 'public ':<8} {t['facts']} facts")
     if result["inbox_moved_to_review"]:
@@ -131,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--work", action="store_true", help="hide private topics")
     p.set_defaults(func=cmd_serve)
 
-    p = sub.add_parser("migrate", help="convert data from the first format")
+    p = sub.add_parser("migrate", help="upgrade data files to the current format (backs up first)")
     p.set_defaults(func=cmd_migrate)
 
     for child in sub.choices.values():

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from veilkeep import config
-from veilkeep.store import VeilkeepError
+from veilkeep.store import FormatError, VeilkeepError
 from veilkeep.vault import Vault
 
 FAKE_DATA_PREFIX = "examples/"  # the example vault holds fake values on purpose
@@ -64,6 +64,8 @@ def _load_vault(vault_file: str | None) -> tuple[Vault | None, list[str], list[s
         return None, [f"a vault is configured but {paths.vault_file} does not exist, so leaks can't be checked"], []
     try:
         return Vault(paths.vault_file), [], []
+    except FormatError as exc:
+        return None, [f"the configured vault can't be checked ({exc}); refusing to continue"], []
     except (VeilkeepError, OSError, ValueError) as exc:
         return None, [f"a vault is configured but unreadable ({exc}); refusing to continue"], []
 

@@ -58,6 +58,10 @@ logged to `access.jsonl` with the text size and destination, never the text.
 
 ## File formats
 
+Topic files and the vault carry a data format version (`format: 2`); see
+[format.md](format.md) for the versions, how newer files are refused and how `veilkeep
+migrate` upgrades older ones.
+
 ### Config: `~/.config/veilkeep/config.toml` (per device)
 
 ```toml
@@ -74,6 +78,7 @@ pass your shell environment to MCP servers, so the config file is the reliable o
 
 ```markdown
 ---
+format: 2
 description: Household money. Income, fixed costs, savings goals.
 private: true
 ---
@@ -89,14 +94,15 @@ private: true
 - {{PARTNER}} prefers paying bills from {{BANK_MAIN}}
 ```
 
-- Front-matter is optional; `description` and `private` are the only keys used.
+- Front-matter is optional; `format` (added on every write), `description` and `private` are the only keys used.
 - Facts are lines starting with `- `. Anything else (prose, comments) is kept as-is.
 - `## To review` holds facts that need sorting; `veilkeep check` counts them.
-- `core.md` is the same format, has no front-matter, and is never private.
+- `core.md` is the same format, needs no front-matter (only `format` once written), and is never private.
 
 ### Vault: `vault/tokens.yaml`
 
 ```yaml
+format: 2
 PARTNER: Robin Example
 CITY_HOME: Springfield
 BANK_MAIN: {value: Example Bank, note: day-to-day bank}
