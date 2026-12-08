@@ -10,7 +10,8 @@ Releases are cut from `main` by pushing a signed tag. `.github/workflows/release
 5. writes a CycloneDX SBOM (`veilkeep-<version>.cdx.json`) and takes the release notes from
    the version's CHANGELOG section (the build fails if there is none);
 6. attests build provenance for the package files and the SBOM;
-7. publishes the package to PyPI through trusted publishing (no API token is stored anywhere);
+7. publishes the package to PyPI through trusted publishing (no API token is stored anywhere),
+   when the `PUBLISH_PYPI` repository variable is `true`;
 8. creates the GitHub release with the package files and the SBOM, marked as a pre-release
    for alpha, beta and rc versions.
 
@@ -29,6 +30,11 @@ Releases are cut from `main` by pushing a signed tag. `.github/workflows/release
 3. Approve the `pypi` environment deployment if the environment requires a reviewer.
 
 ## One-time PyPI setup (owner)
+
+Publishing to PyPI is switched off until this is done: the `pypi` job runs only when the
+repository variable `PUBLISH_PYPI` is `true` (Settings, Secrets and variables, Actions,
+Variables). Without it a tag still produces the GitHub release with the SBOM and attestations.
+
 
 On PyPI, add a pending trusted publisher (Account settings, Publishing) with: project
 `veilkeep`, owner `sp1thas`, repository `veilkeep`, workflow `release.yml`, environment
