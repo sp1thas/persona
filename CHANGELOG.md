@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `docs/what-the-vendor-sees.md`: what you type, what is stored and what the AI vendor receives, side by side, with the fake persona.
 - `docs/limits.md`, "Honest limits": what the AI vendor still sees (everything you type, the facts apps read, real values in tool calls such as `new_names`), why placeholders hide names but not context, and what Veilkeep does and does not protect, with examples from the fake persona. Linked from the README, `docs/security.md` and the site.
 - `docs/comparison.md`: a dated comparison (as of 2026-12) with the official MCP memory server, Basic Memory, Mem0, OpenMemory, Supermemory, Zep/Graphiti and claude-mem, based on their public READMEs and docs, with sources and a list of cases where another tool fits better. Linked from the README and the site.
+- Registry listing files: `server.json` for the official MCP registry (`io.github.sp1thas/veilkeep`, PyPI package `veilkeep`, stdio, run as `uvx veilkeep serve`), the registry's `mcp-name` ownership marker in the README, and `smithery.yaml` for a local stdio listing on Smithery. `docs/listings.md` is the submission checklist with ready-to-paste text for the official registry, Smithery, PulseMCP, mcp.so, Glama and the awesome-mcp-servers lists; releases now bump `server.json` too (see RELEASING.md).
 
 ### Fixed
 - A sentence repeated in the work-mode row of `docs/security.md`.
