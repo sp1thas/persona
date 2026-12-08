@@ -16,6 +16,11 @@ replaced by placeholders like `{{PARTNER}}`.
 - **Your folder, your sync.** Plain files in one local folder you can edit in any editor.
   Syncing them to other devices (for example with Syncthing) is optional. This repo holds code only.
 
+![Veilkeep in under a minute: a personal app reads a private topic, a work app can't see it, a real name is saved as a placeholder, and write_for_real fills placeholders on your machine (fake example data)](https://raw.githubusercontent.com/sp1thas/veilkeep/main/demo/veilkeep-demo.gif)
+
+What each app, the files and the AI vendor actually see: [docs/what-the-vendor-sees.md](docs/what-the-vendor-sees.md).
+Re-render or try the demo yourself: [demo/](demo/).
+
 ```text
   Claude Code ────┐                    ┌─ data/   core.md, topics/*.md          (local; sync optional)
   Claude Desktop ─┼── veilkeep-mcp ─────┤
@@ -138,6 +143,7 @@ The full documentation is published at **<https://sp1thas.github.io/veilkeep/>**
 - [docs/setup.md](docs/setup.md): setup in detail, optional Syncthing, each app, another device, troubleshooting
 - [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
 - [docs/format.md](docs/format.md): data format versions and migrations
+- [docs/what-the-vendor-sees.md](docs/what-the-vendor-sees.md): what you type, what is stored and what the AI vendor receives, side by side
 - [docs/security.md](docs/security.md): what is protected and what isn't
 - [docs/comparison.md](docs/comparison.md): how Veilkeep compares with other memory tools for AI apps (as of 2026-12, with sources)
 - [docs/limits.md](docs/limits.md): honest limits: placeholders hide names, not context, and the AI vendor sees what you type

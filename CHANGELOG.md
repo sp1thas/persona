@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - Documentation and landing site at https://sp1thas.github.io/veilkeep/ (Astro Starlight in `site/`, deployed to GitHub Pages from `main`). The pages are generated from `docs/` and the README at build time, so those stay the single source. Linked from the README and the package's `Documentation` URL.
+- Demo: a reproducible terminal recording (`demo/demo.tape`, rendered with vhs to `demo/veilkeep-demo.gif` and embedded in the README and on the site's home page) of a personal app reading a private topic, a work app not seeing it, `remember` turning a real name into a placeholder and `write_for_real` filling placeholders locally. It runs the fake example persona in a temp folder through a tiny MCP client (`demo/vk.py`, covered by `tests/test_demo.py`); a "Demo GIF" workflow re-renders it on manual dispatch or when `demo/` changes. Shot list for a future video in `demo/README.md`.
+- `docs/what-the-vendor-sees.md`: what you type, what is stored and what the AI vendor receives, side by side, with the fake persona.
 - `docs/limits.md`, "Honest limits": what the AI vendor still sees (everything you type, the facts apps read, real values in tool calls such as `new_names`), why placeholders hide names but not context, and what Veilkeep does and does not protect, with examples from the fake persona. Linked from the README, `docs/security.md` and the site.
 - `docs/comparison.md`: a dated comparison (as of 2026-12) with the official MCP memory server, Basic Memory, Mem0, OpenMemory, Supermemory, Zep/Graphiti and claude-mem, based on their public READMEs and docs, with sources and a list of cases where another tool fits better. Linked from the README and the site.
 
