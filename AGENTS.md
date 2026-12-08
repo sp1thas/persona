@@ -8,7 +8,8 @@ copied or committed here.
 
 - `src/veilkeep/api.py`: the four operations (read, remember, correct, write_for_real)
 - `src/veilkeep/server.py`: `veilkeep-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
-- `src/veilkeep/cli.py`: `veilkeep init | connect | check | serve | migrate`, one module per command
+- `src/veilkeep/interview.py`: the `interview` MCP prompt, built from the bundled topic templates
+- `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate`, one module per command (`connect.py` also holds `disconnect`)
 - `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution
 - `src/veilkeep/templates/`: `core.md`, topic templates, `.stignore`
 - `examples/`: a **fake** persona used by tests and `just demo`
@@ -24,7 +25,7 @@ copied or committed here.
 - Every issue is delivered as a pull request: one issue, one branch, one PR whose description says `Closes #<issue>`. No direct pushes to `main`; the issue closes when the PR merges. Keep PRs small and scoped to their issue; split anything larger into more issues first.
 - A PR is ready when it has tests, updated docs, a CHANGELOG entry once one exists, and passing CI. Mention in the description which roadmap milestone it belongs to.
 - Open a PR for each issue you work on. Merge only after the owner approves it and CI is green; never merge on your own initiative.
-- If a roadmap item conflicts with a rule below (the roadmap adds tools and commands beyond "four MCP tools, five CLI commands"), ask the owner, then change the rule in the same change.
+- If a roadmap item conflicts with a rule below (the roadmap adds tools or commands beyond those listed in "Keep it small"), ask the owner, then change the rule in the same change.
 - Seeding issues from `ROADMAP.md` is done by a script kept outside this repo; it skips existing issues, so re-running is safe.
 
 ## Commands
@@ -35,7 +36,7 @@ copied or committed here.
 
 ## Rules
 
-- Keep it small: four MCP tools, five CLI commands. Prefer improving these over adding new ones.
+- Keep it small: four MCP tools (`interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`. Prefer improving these over adding new ones.
 - Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`
   and `migrate`), so tokenizing always happens. Read-modify-write cycles run inside
   `store.write_lock` so concurrent apps cannot lose updates. The vault is written only by `Vault.save`.

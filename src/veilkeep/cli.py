@@ -2,8 +2,11 @@
 
   veilkeep init [-y] [--data-dir PATH --vault-dir PATH]  set up (asks for folders; safe to re-run)
   veilkeep connect APP|--all [--work]              connect an AI app, or every installed one
+  veilkeep disconnect APP|--all                    remove Veilkeep from an app (keeps a .bak)
   veilkeep check [--fix]                           find real names in files, conflicts, loose ends
+  veilkeep doctor                                  is the install healthy? (with a fix for each problem)
   veilkeep serve [--work]                          run the MCP server (what apps launch)
+  veilkeep --version
 """
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ import json
 import sys
 from typing import Any
 
-from veilkeep import check, config, connect, migrate, scaffold, server
+from veilkeep import __version__, check, config, connect, doctor, migrate, scaffold, server
 from veilkeep.store import VeilkeepError
 
 
@@ -107,6 +110,29 @@ def cmd_connect(args):
         raise SystemExit(1)
 
 
+def cmd_disconnect(args):
+    if args.all == bool(args.app):
+        raise ValueError(f"name one app ({', '.join(connect.APPS)}) or pass --all")
+    if args.app:
+        print(connect.disconnect(args.app, dry_run=args.dry_run))
+        return
+    result = connect.disconnect_all(dry_run=args.dry_run)
+    print("\n".join(result["disconnected"]) if result["disconnected"] else "No app was disconnected.")
+    if result["skipped"]:
+        print(f"\nSkipped (not installed): {', '.join(result['skipped'])}")
+    for failure in result["failed"]:
+        print(f"error: {failure}", file=sys.stderr)
+    if result["failed"]:
+        raise SystemExit(1)
+
+
+def cmd_doctor(args):
+    findings = doctor.doctor(_overrides(args))
+    print(doctor.format_report(findings))
+    if any(f.status == doctor.FAIL for f in findings):
+        raise SystemExit(1)
+
+
 def cmd_check(args):
     paths = _paths(args)
     result = check.check(paths, fix=args.fix)
@@ -152,6 +178,7 @@ def add_path_options(parser: argparse.ArgumentParser, *, nested: bool = False) -
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="veilkeep", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version=f"veilkeep {__version__}")
     add_path_options(parser)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -167,6 +194,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--work", action="store_true", help="hide private topics from this app")
     p.add_argument("--dry-run", action="store_true", help="show what would change")
     p.set_defaults(func=cmd_connect)
+
+    p = sub.add_parser("disconnect", help="remove Veilkeep's entry from an app, or from every installed one with --all")
+    p.add_argument("app", nargs="?", choices=sorted(connect.APPS))
+    p.add_argument("--all", action="store_true", help="disconnect every app whose config folder exists")
+    p.add_argument("--dry-run", action="store_true", help="show what would change")
+    p.set_defaults(func=cmd_disconnect)
+
+    p = sub.add_parser("doctor", help="check the install: server binary, folders, permissions, app registrations")
+    p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("check", help="find real names in files, conflicts and loose ends")
     p.add_argument("--fix", action="store_true", help="replace known real names with their tokens")

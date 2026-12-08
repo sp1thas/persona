@@ -23,8 +23,8 @@ The code lives in `src/veilkeep/`:
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
 | `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
 | `config.py` | Folder resolution and safety checks |
-| `cli.py` | `init`, `connect`, `check`, `serve`, `migrate` |
-| `connect.py`, `check.py`, `migrate.py`, `scaffold.py` | One file per CLI command |
+| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `--version` |
+| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py` | One file per CLI command |
 | `guard.py` | Leak guard: pre-commit hook for this repo, `--all` mode for CI |
 
 ## Data flows
