@@ -30,7 +30,12 @@ jobs:
       - run: uv sync --frozen --python ${{ matrix.python }}
       - run: uv run ruff check .
       - run: uv run mypy
-      - run: uv run pytest -q
+      - run: uv run pytest -q --cov
+      - name: Coverage summary
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          echo '### Coverage' >> "$GITHUB_STEP_SUMMARY"
+          uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   audit:
     runs-on: ubuntu-latest
