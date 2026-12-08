@@ -16,10 +16,10 @@ import subprocess
 import sys
 from datetime import datetime
 
-from veilkeep import store
+from veilkeep import detect, store
 from veilkeep.config import Paths
 from veilkeep.store import CORE, Topic, VeilkeepError
-from veilkeep.vault import Vault, token_name, tokens_in
+from veilkeep.vault import Vault, _fold, token_name, tokens_in
 
 CLIPBOARD_COMMANDS = (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"], ["clip"])
 CLIPBOARD_PASTE = {
@@ -101,12 +101,35 @@ def _check_tokens(vault: Vault, text: str) -> None:
         raise VeilkeepError(f"unknown names {names}: pass them in new_names with their real value")
 
 
+class Unconfirmed(VeilkeepError):
+    """The text still holds things that look personal. Nothing was saved; the caller decides."""
+
+    def __init__(self, candidates: list[detect.Candidate]):
+        self.candidates = candidates
+        listed = "; ".join(f"{c.kind} {c.value!r}" for c in candidates)
+        super().__init__(
+            f"this looks like it contains real details that have no token: {listed}. Nothing was saved. "
+            "For each one that is personal, write a role-based {{TOKEN}} in the text and pass "
+            "new_names={'TOKEN': '<real value>'}. For each that is not personal (a public place, a "
+            "brand, a product), repeat the call with keep=['<value>'] to save it as written."
+        )
+
+
+def _confirm(text: str, keep: list[str] | None) -> None:
+    """Refuse text with unflagged candidates unless the caller listed them in `keep`."""
+    kept = {_fold(" ".join(k.split()))[0] for k in keep or []}
+    pending = [c for c in detect.find(text) if _fold(" ".join(c.value.split()))[0] not in kept]
+    if pending:
+        raise Unconfirmed(pending)
+
+
 def remember(
     paths: Paths,
     topic: str,
     fact: str,
     section: str = "",
     new_names: dict[str, str] | None = None,
+    keep: list[str] | None = None,
     *,
     work: bool = False,
 ) -> dict:
@@ -126,6 +149,7 @@ def remember(
         added = _store_names(vault, new_names, work=work)
         text, _ = vault.tokenize(" ".join(fact.split()))
         _check_tokens(vault, text)
+        _confirm(text, keep)
 
         target.body = store.add_fact(target.body, section.strip() or store.DEFAULT_SECTION, text)
         if added:
@@ -141,6 +165,7 @@ def correct(
     old: str,
     new: str = "",
     new_names: dict[str, str] | None = None,
+    keep: list[str] | None = None,
     *,
     work: bool = False,
 ) -> dict:
@@ -158,6 +183,7 @@ def correct(
         old_text, _ = vault.tokenize(" ".join(old.split()))
         new_text, _ = vault.tokenize(" ".join(new.split()))
         _check_tokens(vault, new_text)
+        _confirm(new_text, keep)
 
         target.body = store.replace_fact(target.body, old_text, new_text)
         if added:
