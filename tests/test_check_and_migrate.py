@@ -108,7 +108,8 @@ def test_connect_json_and_codex(tmp_path, monkeypatch):
     connect.connect("claude-desktop", work=True)
     config_ = json.loads(desktop.read_text(encoding="utf-8"))
     assert config_["mcpServers"]["other"] == {"command": "x"}
-    assert config_["mcpServers"]["veilkeep"]["args"] == ["--work"]
+    entry = config_["mcpServers"]["veilkeep"]
+    assert entry["args"] == [] and entry["command"].endswith("veilkeep-work-mcp")
     assert (tmp_path / "desktop.json.bak").exists()
 
     connect.connect("codex")

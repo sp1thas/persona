@@ -11,7 +11,7 @@ facts, even without names.
 |---|---|
 | Known real names stored in topic files | Every save replaces them with placeholders; `veilkeep check` finds hand-typed ones, `--fix` replaces them |
 | Real names re-sent to models later | Apps read placeholders; real values are filled in on your machine by `write_for_real`, which returns only a location |
-| Work tools seeing private topics | Apps connected with `--work` can't read or write private topics, and `write_for_real` fills only vault tokens marked `work: true` |
+| Work tools seeing private topics | Apps connected with `--work` run a separate `veilkeep-work-mcp` process that is work mode by construction (no flag to turn it off), drops private topics and non-`work` vault entries as soon as it parses them, and answers for a private topic exactly as for one that doesn't exist. `write_for_real` fills only vault tokens marked `work: true`, and `write_for_real` fills only vault tokens marked `work: true` |
 | A work app probing the vault for private names | In work mode only `work: true` vault entries are visible: private values are not matched, error messages are identical for private and non-existent tokens, and work apps can't add names |
 | Filled text lingering in the clipboard | Cleared after 60 seconds unless you copied something else (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`) |
 | A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
@@ -62,3 +62,18 @@ Actions workflow: copy it to `.github/workflows/` in a repo that must never hold
 and store the content of your `tokens.yaml` as the repository secret `VEILKEEP_VAULT` (without
 it only the structural checks run). Limits: a local hook can be bypassed with `--no-verify`,
 and with no vault available the guard can only warn (or fail under `--strict`).
+
+## What work mode guarantees, and what it doesn't
+
+Guaranteed (tested over a real stdio round trip with the work server): through any of the four
+tools, a work app cannot read, list, probe for, change or fill private topics and vault values.
+The work server is its own command, so the app's config has no personal-mode command to switch to,
+and it never holds private topics or non-`work` vault entries in memory after loading.
+
+Not guaranteed: protection against anything that can read the files directly. Topic files and
+`tokens.yaml` are plaintext on disk and every process running as you can open them; an AI app
+with its own file or shell access (Claude Code, Cursor agents) can bypass the server. Use a
+separate OS account, a container, or keep the data folders out of reach of that app if you need
+that. Two small leaks remain: a work app can tell that a private topic name is taken when it
+tries to create a topic with that name, and the private files are still read (then discarded) by
+the work process while it loads.

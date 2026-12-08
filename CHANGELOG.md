@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - ruff and mypy configuration; dev dependencies `ruff`, `mypy`, `types-pyyaml`.
 
 ### Security
+- Work mode is now structural: `veilkeep connect <app> --work` registers a separate `veilkeep-work-mcp` command that is work mode by construction, drops private topics and non-`work` vault entries as soon as it parses them, and answers for a private topic exactly as for a missing one. Tested over a real stdio round trip; `docs/security.md` states what is and is not guaranteed.
 - The leak guard fails closed: a configured vault that is missing or unreadable blocks the commit, and binary files are scanned too. New `--all`, `--strict` and `--vault-file` options, and a GitHub Actions template (`templates/github/veilkeep-guard.yml`) that runs the same check in CI, where `--no-verify` can't skip it.
 - `write_for_real` in work mode only fills tokens marked `work: true` in the vault, so a prompt-injected work app can no longer pull private values (such as a partner's name) into the clipboard or a file. Refusals are logged.
 - `access.jsonl` now records the text size (`chars`) and destination of every `write_for_real` call.

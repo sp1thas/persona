@@ -23,7 +23,7 @@ def test_four_tools():
 
 def test_read_and_work_mode(paths):
     assert "- finance (" in call(build(paths), "read_persona")
-    assert "private" in call(build(paths, work=True), "read_persona", topic="finance")
+    assert "There is no topic" in call(build(paths, work=True), "read_persona", topic="finance")
 
 
 def test_remember_and_log(paths):

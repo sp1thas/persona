@@ -123,8 +123,16 @@ def load(data_dir: Path, name: str) -> Topic:
     return Topic(name=name, path=path, meta=meta, body=body)
 
 
-def load_all(data_dir: Path) -> list[Topic]:
-    return [load(data_dir, name) for name in topic_names(data_dir)]
+def load_all(data_dir: Path, *, public_only: bool = False) -> list[Topic]:
+    """All topics. With public_only (work apps) private topics are dropped as soon as their
+    front-matter is read, so their text is never held by the work-mode process."""
+    topics = []
+    for name in topic_names(data_dir):
+        topic = load(data_dir, name)
+        if public_only and topic.private:
+            continue
+        topics.append(topic)
+    return topics
 
 
 def new_topic(data_dir: Path, name: str, private: bool) -> Topic:
