@@ -12,6 +12,7 @@ facts, even without names.
 | Known real names stored in topic files | Every save replaces them with placeholders; `veilkeep check` finds hand-typed ones, `--fix` replaces them |
 | Real names re-sent to models later | Apps read placeholders; real values are filled in on your machine by `write_for_real`, which returns only a location |
 | Work tools seeing private topics | Apps connected with `--work` can't read or write private topics, and `write_for_real` fills only vault tokens marked `work: true` |
+| A work app probing the vault for private names | In work mode only `work: true` vault entries are visible: private values are not matched, error messages are identical for private and non-existent tokens, and work apps can't add names |
 | Filled text lingering in the clipboard | Cleared after 60 seconds unless you copied something else (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`) |
 | A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
 | Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device |

@@ -61,7 +61,16 @@ def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
     return "\n".join(lines)
 
 
-def _store_names(vault: Vault, new_names: dict[str, str] | None) -> list[str]:
+def _vault_for(paths: Paths, work: bool) -> Vault:
+    """The vault a caller may use: work apps see only `work: true` entries."""
+    vault = Vault(paths.vault_file)
+    return vault.work_view() if work else vault
+
+
+def _store_names(vault: Vault, new_names: dict[str, str] | None, *, work: bool = False) -> list[str]:
+    if work and new_names:
+        # Any collision with a hidden token would reveal it, so work apps never add names.
+        raise VeilkeepError("work apps can't add new names; add them from a personal-mode app")
     added = []
     for raw, value in (new_names or {}).items():
         token = token_name(raw)
@@ -96,8 +105,8 @@ def remember(
         if not _visible(target, work):
             raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
-        vault = Vault(paths.vault_file)
-        added = _store_names(vault, new_names)
+        vault = _vault_for(paths, work)
+        added = _store_names(vault, new_names, work=work)
         text, _ = vault.tokenize(" ".join(fact.split()))
         _check_tokens(vault, text)
 
@@ -125,8 +134,8 @@ def correct(
         if not _visible(target, work):
             raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
-        vault = Vault(paths.vault_file)
-        added = _store_names(vault, new_names)
+        vault = _vault_for(paths, work)
+        added = _store_names(vault, new_names, work=work)
         old_text, _ = vault.tokenize(" ".join(old.split()))
         new_text, _ = vault.tokenize(" ".join(new.split()))
         _check_tokens(vault, new_text)
@@ -170,10 +179,11 @@ def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "
     if not vault.configured:
         raise VeilkeepError("no vault_dir configured, so names can't be filled in")
     if work:
-        blocked = sorted(t for t in tokens_in(text) if t in vault.values and not vault.work_allowed(t))
+        # Same answer whether a token is private or doesn't exist, so it can't be probed.
+        blocked = sorted(t for t in tokens_in(text) if not vault.work_allowed(t))
         if blocked:
             raise VeilkeepError(
-                "work apps can only fill placeholders marked `work: true` in the vault; refused: "
+                "work apps can only fill placeholders marked `work: true` in the vault; not available: "
                 + ", ".join(blocked)
             )
     filled, used, unknown = vault.fill(text)
