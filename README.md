@@ -133,6 +133,8 @@ exactly the five tools above.
 
 ## Documentation
 
+The full documentation is published at **<https://sp1thas.github.io/veilkeep/>**. The same pages live in this repo:
+
 - [docs/setup.md](docs/setup.md): setup in detail, optional Syncthing, each app, another device, troubleshooting
 - [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
 - [docs/format.md](docs/format.md): data format versions and migrations

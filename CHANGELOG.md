@@ -5,7 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
-- Demo: a reproducible terminal recording (`demo/demo.tape`, rendered with vhs to `demo/veilkeep-demo.gif` and embedded in the README) of a personal app reading a private topic, a work app not seeing it, `remember` turning a real name into a placeholder and `write_for_real` filling placeholders locally. It runs the fake example persona in a temp folder through a tiny MCP client (`demo/vk.py`, covered by `tests/test_demo.py`); a "Demo GIF" workflow re-renders it on manual dispatch or when `demo/` changes. Shot list for a future video in `demo/README.md`.
+- Documentation and landing site at https://sp1thas.github.io/veilkeep/ (Astro Starlight in `site/`, deployed to GitHub Pages from `main`). The pages are generated from `docs/` and the README at build time, so those stay the single source. Linked from the README and the package's `Documentation` URL.
+- Demo: a reproducible terminal recording (`demo/demo.tape`, rendered with vhs to `demo/veilkeep-demo.gif` and embedded in the README and on the site's home page) of a personal app reading a private topic, a work app not seeing it, `remember` turning a real name into a placeholder and `write_for_real` filling placeholders locally. It runs the fake example persona in a temp folder through a tiny MCP client (`demo/vk.py`, covered by `tests/test_demo.py`); a "Demo GIF" workflow re-renders it on manual dispatch or when `demo/` changes. Shot list for a future video in `demo/README.md`.
 - `docs/what-the-vendor-sees.md`: what you type, what is stored and what the AI vendor receives, side by side, with the fake persona.
 
 ## [0.9.0b1] - 2026-12-08

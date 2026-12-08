@@ -30,6 +30,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/sp1thas/veilkeep"
+Documentation = "https://sp1thas.github.io/veilkeep/"
 Repository = "https://github.com/sp1thas/veilkeep"
 Issues = "https://github.com/sp1thas/veilkeep/issues"
 
