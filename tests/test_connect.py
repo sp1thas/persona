@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import PurePath
 
 import pytest
 
@@ -29,7 +30,7 @@ def test_unknown_app_is_rejected():
 def test_json_creates_the_file(targets):
     message = connect.connect("cursor")
     config = json.loads(targets["cursor"].read_text())
-    assert config["mcpServers"]["veilkeep"]["command"].endswith("veilkeep-mcp")
+    assert PurePath(config["mcpServers"]["veilkeep"]["command"]).stem.lower() == "veilkeep-mcp"
     assert "personal mode" in message
     assert not targets["cursor"].with_name("mcp.json.bak").exists()  # nothing to back up yet
 
@@ -73,7 +74,7 @@ def test_dry_run_changes_nothing(targets):
 def test_work_mode_registers_the_work_command(targets):
     message = connect.connect("cursor", work=True)
     command = json.loads(targets["cursor"].read_text())["mcpServers"]["veilkeep"]["command"]
-    assert command.endswith("veilkeep-work-mcp") or command.endswith("veilkeep-work-mcp.exe")
+    assert PurePath(command).stem.lower() == "veilkeep-work-mcp"
     assert "work mode" in message
 
 
