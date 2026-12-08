@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Accent-insensitive, case-folded matching (Unicode NFKD): Greek accents, capitals and final sigma, and composed or decomposed forms, are found and replaced. Whole-word boundaries are unchanged; no stemming.
 - MIT licence and package metadata (authors, keywords, classifiers, project URLs).
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.
 - GitHub Actions: CI on Linux, macOS and Windows (ruff, mypy, pytest), `pip-audit` and CodeQL, with actions pinned by SHA.

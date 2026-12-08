@@ -34,8 +34,10 @@ private topics are left out of the list and refused when asked for.
 
 **Saving.** `remember(topic, fact, section?, new_names?)`:
 1. Stores any `new_names` in the vault (refusing to reuse a placeholder for a different value).
-2. Replaces every known real value in the fact with its placeholder (case-insensitive,
-   whole words, longest values first).
+2. Replaces every known real value in the fact with its placeholder (ignoring case, accents and
+   final sigma, so `Γιώργος`, `ΓΙΩΡΓΟΣ` and `Γιωργος` all match; composed and decomposed Unicode are
+   equal; whole words only, longest values first; no stemming, so inflected forms such as
+   `Γιώργου` need their own entry).
 3. Rejects the fact if it uses a placeholder the vault doesn't know.
 4. Appends it as a bullet under the section (default `## Notes`), creating the topic or
    section if needed, and refusing exact duplicates.

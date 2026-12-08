@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 import yaml
@@ -41,8 +42,29 @@ def _load_strings(text: str):
     return yaml.load(text, Loader=_StringLoader)  # noqa: S506 (a SafeLoader subclass)
 
 
+def _fold_char(ch: str) -> str:
+    """One character, compatibility-decomposed, accents dropped, case-folded (ς -> σ, ß -> ss)."""
+    decomposed = unicodedata.normalize("NFKD", ch)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+
+
+def _fold(text: str) -> tuple[str, list[int]]:
+    """Folded text plus, for each folded character, the index of the original character it came from.
+
+    Matching runs on the folded text, replacements are applied to the original, so accents,
+    case, final sigma and composed or decomposed forms never decide whether a value is found.
+    """
+    out: list[str] = []
+    origin: list[int] = []
+    for i, ch in enumerate(text):
+        folded = _fold_char(ch)
+        out.append(folded)
+        origin.extend([i] * len(folded))
+    return "".join(out), origin
+
+
 def _norm(value: str) -> str:
-    return " ".join(str(value).split()).casefold()
+    return _fold(" ".join(str(value).split()))[0]
 
 
 def tokens_in(text: str) -> set[str]:
@@ -127,21 +149,31 @@ class Vault:
         # Longest values first, so "Robin Example" wins over "Robin".
         for name, value in sorted(self.values.items(), key=lambda kv: -len(kv[1])):
             if len(value.strip()) >= MIN_VALUE_LEN:
-                pattern = r"\s+".join(re.escape(part) for part in value.split())
-                yield name, re.compile(rf"(?<![\w{{]){pattern}(?![\w}}])", re.IGNORECASE)
+                pattern = r"\s+".join(re.escape(_fold(part)[0]) for part in value.split())
+                yield name, re.compile(rf"(?<![\w{{]){pattern}(?![\w}}])")
 
     def tokenize(self, text: str) -> tuple[str, list[str]]:
         """Replace known real values with their tokens. Returns (text, tokens used)."""
         used = []
         for name, pattern in self._patterns():
-            text, count = pattern.subn(f"{{{{{name}}}}}", text)
-            if count:
-                used.append(name)
+            folded, origin = _fold(text)
+            spans = [(m.start(), m.end()) for m in pattern.finditer(folded)]
+            if not spans:
+                continue
+            used.append(name)
+            pieces, last = [], 0
+            for start, end in spans:
+                a, b = origin[start], origin[end - 1] + 1
+                pieces.append(text[last:a])
+                pieces.append(f"{{{{{name}}}}}")
+                last = b
+            pieces.append(text[last:])
+            text = "".join(pieces)
         return text, sorted(used)
 
     def leaks(self, text: str) -> list[str]:
         """Tokens whose real value appears verbatim in `text`."""
-        return sorted(name for name, pattern in self._patterns() if pattern.search(text))
+        return sorted(name for name, pattern in self._patterns() if pattern.search(_fold(text)[0]))
 
     def fill(self, text: str) -> tuple[str, list[str], list[str]]:
         """Replace tokens with real values. Returns (text, filled, unknown)."""
