@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - Dependabot for uv and GitHub Actions; issue forms and a pull request template.
 - ruff and mypy configuration; dev dependencies `ruff`, `mypy`, `types-pyyaml`.
 
+### Security
+- `write_for_real` in work mode only fills tokens marked `work: true` in the vault, so a prompt-injected work app can no longer pull private values (such as a partner's name) into the clipboard or a file. Refusals are logged.
+- `access.jsonl` now records the text size (`chars`) and destination of every `write_for_real` call.
+- The clipboard is cleared 60 seconds after `write_for_real` fills it, only if it still holds that text. Set `VEILKEEP_CLIPBOARD_CLEAR_SECONDS` to change the delay, or `0` to turn it off.
+
 ### Fixed
 - Concurrent writers no longer lose updates: `remember`, `correct` and `check --fix` take a cross-process lock (new dependency `filelock`), and temp files get unique names.
 - Private files are created owner-only from the start: the vault, outbox files, config file and `access.jsonl` get mode `600` and their folders `700`, closing a window where they briefly had umask permissions.

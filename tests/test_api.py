@@ -86,6 +86,6 @@ def test_write_for_real_to_file(paths):
     result = api.write_for_real(paths, "Dear {{PARTNER}}, see you in {{CITY_HOME}}. {{MISSING}}", "file", "note")
     out = paths.state_dir / "outbox" / "note.txt"
     assert out.read_text(encoding="utf-8") == "Dear Robin Example, see you in Springfield. {{MISSING}}"
-    assert result == {"written_to": str(out), "filled": ["CITY_HOME", "PARTNER"], "unknown": ["MISSING"]}
+    assert result == {"written_to": str(out), "filled": ["CITY_HOME", "PARTNER"], "unknown": ["MISSING"], "chars": len("Dear Robin Example, see you in Springfield. {{MISSING}}")}
     if os.name == "posix":  # Windows has no POSIX permission bits
         assert (out.stat().st_mode & 0o777) == 0o600

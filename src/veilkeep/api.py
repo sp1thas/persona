@@ -6,10 +6,14 @@ invisible and can't be written to.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import platform
 import re
 import shutil
 import subprocess
+import sys
 from datetime import datetime
 
 from veilkeep import store
@@ -18,6 +22,14 @@ from veilkeep.store import CORE, Topic, VeilkeepError
 from veilkeep.vault import Vault, token_name, tokens_in
 
 CLIPBOARD_COMMANDS = (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"], ["clip"])
+CLIPBOARD_PASTE = {
+    "pbcopy": ["pbpaste"],
+    "wl-copy": ["wl-paste", "--no-newline"],
+    "xclip": ["xclip", "-selection", "clipboard", "-o"],
+    "clip": ["powershell", "-NoProfile", "-Command", "Get-Clipboard"],
+}
+ENV_CLIPBOARD_CLEAR = "VEILKEEP_CLIPBOARD_CLEAR_SECONDS"
+DEFAULT_CLIPBOARD_CLEAR = 60
 
 
 def _visible(topic: Topic, work: bool) -> bool:
@@ -126,19 +138,44 @@ def correct(
         return {"topic": name, "old": old_text, "new": new_text or None, "new_names": added}
 
 
+def _clear_delay() -> int:
+    raw = os.environ.get(ENV_CLIPBOARD_CLEAR, "")
+    try:
+        return max(0, int(raw)) if raw else DEFAULT_CLIPBOARD_CLEAR
+    except ValueError:
+        return DEFAULT_CLIPBOARD_CLEAR
+
+
 def _clipboard(text: str) -> str:
     for command in CLIPBOARD_COMMANDS:
         if shutil.which(command[0]):
             subprocess.run(command, input=text.encode(), check=True)
+            delay = _clear_delay()
+            paste = CLIPBOARD_PASTE.get(command[0])
+            if delay and paste and shutil.which(paste[0]):
+                digest = hashlib.sha256(text.encode()).hexdigest()
+                subprocess.Popen(
+                    [sys.executable, "-m", "veilkeep.clipclear", str(delay), json.dumps(command), json.dumps(paste), digest],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    start_new_session=os.name != "nt",
+                )
+                return f"your clipboard (cleared after {delay} seconds)"
             return "your clipboard"
     raise VeilkeepError(f"no clipboard tool found on {platform.system()}; use to='file'")
 
 
-def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "") -> dict:
+def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "", *, work: bool = False) -> dict:
     """Fill tokens with real values locally. Returns where the result went, never the text."""
     vault = Vault(paths.vault_file)
     if not vault.configured:
         raise VeilkeepError("no vault_dir configured, so names can't be filled in")
+    if work:
+        blocked = sorted(t for t in tokens_in(text) if t in vault.values and not vault.work_allowed(t))
+        if blocked:
+            raise VeilkeepError(
+                "work apps can only fill placeholders marked `work: true` in the vault; refused: "
+                + ", ".join(blocked)
+            )
     filled, used, unknown = vault.fill(text)
     if to == "clipboard":
         location = _clipboard(filled)
@@ -151,4 +188,4 @@ def write_for_real(paths: Paths, text: str, to: str = "clipboard", name: str = "
         location = str(path)
     else:
         raise VeilkeepError("to must be 'clipboard' or 'file'")
-    return {"written_to": location, "filled": used, "unknown": unknown}
+    return {"written_to": location, "filled": used, "unknown": unknown, "chars": len(filled)}
