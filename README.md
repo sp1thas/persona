@@ -24,10 +24,20 @@ replaced by placeholders like `{{PARTNER}}`.
 
 ## Setup (5 minutes)
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+Install with [uv](https://docs.astral.sh/uv/) (recommended):
 
 ```bash
-cd veilkeep && just setup
+uv tool install veilkeep
+```
+
+Or run it without installing, or use pipx:
+
+```bash
+uvx veilkeep --help
+```
+
+```bash
+pipx install veilkeep
 ```
 
 ```bash
@@ -104,8 +114,14 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 
 ## Development
 
+From a clone, with uv (and optionally [just](https://just.systems/) for the shortcuts):
+
 ```bash
-just test
+uv sync && uv run pytest
+```
+
+```bash
+just setup && just test
 ```
 
 ```bash
