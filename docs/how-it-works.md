@@ -92,7 +92,8 @@ an empty `new`. From the command line, delete the line in your editor or `veilke
 **Exporting.** `veilkeep export DEST` copies `core.md` and every topic, tokenised exactly as
 stored, to a new folder (or to a `.zip` archive when `DEST` ends in `.zip`), owner-only. The
 vault is left out unless you pass `--with-vault`, which prints a warning: the export then holds
-every real value in plaintext. Exports are refused inside a git repository, this code repo and
+every real value in plaintext (an encrypted vault is copied as `tokens.yaml.age`, still encrypted
+with the key in your keychain). Exports are refused inside a git repository, this code repo and
 the data or vault folders.
 
 **Interviewing.** The server offers one MCP prompt, `interview(topic?)`. It returns
@@ -177,6 +178,11 @@ BANK_MAIN: {value: Example Bank, note: day-to-day bank}
 Placeholder names are `UPPER_SNAKE_CASE` and named by role. Edit the file directly to
 change a value (for example after a move); everything that uses the placeholder
 follows. Values shorter than 3 characters aren't tokenized automatically.
+
+Optionally the vault is encrypted on disk as `vault/tokens.yaml.age` instead (an ASCII-armored
+[age](https://age-encryption.org) file, same YAML inside), with the key in the OS keychain. When
+that file exists Veilkeep reads and writes it transparently; to edit a value by hand, turn
+encryption off, edit, and turn it on again. See [setup](setup.md#encrypting-the-vault-optional).
 
 ### Access log: `state/access.jsonl`
 

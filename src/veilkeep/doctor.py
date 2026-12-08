@@ -14,7 +14,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from veilkeep import __version__, check, config, connect, migrate
+from veilkeep import __version__, check, config, connect, encryption, migrate
 from veilkeep.store import VeilkeepError
 
 OK, WARN, FAIL, SKIP = "ok", "warn", "FAIL", "skip"
@@ -76,6 +76,30 @@ def _permissions(paths: config.Paths) -> list[Finding]:
     return findings or [Finding(OK, "permissions", "vault, config and state are owner-only")]
 
 
+def _encryption(paths: config.Paths) -> list[Finding]:
+    """Is the vault encrypted, and can this device open it? Reads the keychain, never prints the key."""
+    vault_file = paths.vault_file
+    if vault_file is None or not vault_file.exists():
+        return []
+    if not encryption.is_encrypted(vault_file):
+        return [Finding(OK, "encryption", "off: plaintext tokens.yaml (optional, see docs/security.md)")]
+    findings = []
+    stray = encryption.plaintext_path(vault_file)
+    if stray.exists():
+        findings.append(Finding(FAIL, "encryption", f"a plaintext {stray.name} sits next to the encrypted vault and is ignored",
+                                f"compare it with the encrypted vault, then delete '{stray}'"))
+    if not encryption.available():
+        return findings + [Finding(FAIL, "encryption", "the vault is encrypted but age/keychain support is missing",
+                                   encryption.INSTALL_HINT)]
+    try:
+        encryption.decrypt_file(vault_file)
+    except VeilkeepError as exc:
+        return findings + [Finding(FAIL, "encryption", str(exc),
+                                   "veilkeep init --encrypt-vault --identity-file FILE  (the key from your first device)")]
+    entry = f"{encryption.KEYCHAIN_SERVICE} / {encryption.keychain_entry(vault_file)}"
+    return findings + [Finding(OK, "encryption", f"on: {vault_file.name} (age), key in the OS keychain ({entry})")]
+
+
 def _folders(overrides: dict) -> tuple[list[Finding], config.Paths | None]:
     try:
         paths = config.resolve(**overrides)
@@ -127,6 +151,7 @@ def doctor(overrides: dict | None = None) -> list[Finding]:
             findings += _permissions(paths)
         except (OSError, VeilkeepError) as exc:
             findings.append(Finding(FAIL, "permissions", str(exc), "check that the folders are readable"))
+        findings += _encryption(paths)
     return findings + _apps()
 
 

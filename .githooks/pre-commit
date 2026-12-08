@@ -1,4 +1,5 @@
 #!/bin/sh
 # Blocks commits that contain real vault values, a real tokens.yaml or Syncthing conflict files.
 # Enabled by `just setup` (git config core.hooksPath .githooks).
-exec uv run --quiet python -m veilkeep.guard
+# --all-extras: an encrypted vault (veilkeep[encrypt]) needs age and keychain support to be checked.
+exec uv run --quiet --all-extras python -m veilkeep.guard

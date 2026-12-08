@@ -10,7 +10,7 @@ copied or committed here.
 - `src/veilkeep/server.py`: `veilkeep-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
 - `src/veilkeep/interview.py`: the `interview` MCP prompt, built from the bundled topic templates
 - `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate | export | undo | review | log`, one module per command (`connect.py` also holds `disconnect`, `history.py` is `undo`, `accesslog.py` is `log` and the log rotation)
-- `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution
+- `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution; `encryption.py`: optional `tokens.yaml.age` (age + OS keychain, extra `veilkeep[encrypt]`)
 - `src/veilkeep/templates/`: `core.md`, topic templates, `.stignore`
 - `examples/`: a **fake** persona used by tests and `just demo`
 - `docs/`: setup, how it works, security

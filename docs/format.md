@@ -19,7 +19,7 @@ private: true
 # Finance
 ```
 
-The vault (`tokens.yaml`) carries it as a top-level key next to the tokens:
+The vault (`tokens.yaml`, or the same text inside the encrypted `tokens.yaml.age`) carries it as a top-level key next to the tokens:
 
 ```yaml
 # veilkeep vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.

@@ -41,6 +41,12 @@ veilkeep-work-mcp = "veilkeep.work:main"
 persona = "veilkeep.cli:legacy_main"
 persona-mcp = "veilkeep.server:legacy_main"
 
+[project.optional-dependencies]
+encrypt = [
+    "keyring>=25.7.0",
+    "pyrage>=1.4.0",
+]
+
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",
@@ -81,3 +87,7 @@ python_version = "3.11"
 files = ["src"]
 warn_unused_ignores = true
 warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["pyrage", "pyrage.*", "keyring", "keyring.*"]
+ignore_missing_imports = true

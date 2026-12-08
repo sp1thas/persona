@@ -5,7 +5,7 @@
     python -m veilkeep.guard --strict        also fail when no vault can be checked
     python -m veilkeep.guard --vault-file F  read the vault from F (CI secret written to a temp file)
 
-It blocks a real tokens.yaml, Syncthing conflict files and any file containing a real vault
+It blocks a real tokens.yaml (or tokens.yaml.age), Syncthing conflict files and any file containing a real vault
 value. When a vault is configured but unreadable the check fails closed. Without a configured
 vault it can only do the structural checks, so it warns (or fails under --strict).
 `git commit --no-verify` skips a local hook; the CI mode is the backstop.
@@ -80,7 +80,7 @@ def check_files(*, everything: bool = False, strict: bool = False, vault_file: s
 
     for path in files:
         name = path.rsplit("/", 1)[-1]
-        if ".sync-conflict-" in name or (name == "tokens.yaml" and not path.startswith(FAKE_DATA_PREFIX)):
+        if ".sync-conflict-" in name or (name in ("tokens.yaml", "tokens.yaml.age") and not path.startswith(FAKE_DATA_PREFIX)):
             errors.append(f"{path}: vault or Syncthing conflict file must never be committed")
 
     vault, load_errors, load_warnings = _load_vault(vault_file)

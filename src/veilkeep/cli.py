@@ -1,6 +1,7 @@
 """persona: one personal context for all your AI apps.
 
   veilkeep init [-y] [--data-dir PATH --vault-dir PATH]  set up (asks for folders; safe to re-run)
+  veilkeep init --encrypt-vault [--identity-file F]  encrypt the vault (optional extra veilkeep[encrypt])
   veilkeep connect APP|--all [--work]              connect an AI app, or every installed one
   veilkeep disconnect APP|--all                    remove Veilkeep from an app (keeps a .bak)
   veilkeep check [--fix]                           find real names in files, conflicts, loose ends
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 from veilkeep import (
@@ -27,6 +29,7 @@ from veilkeep import (
     config,
     connect,
     doctor,
+    encryption,
     export,
     history,
     migrate,
@@ -108,7 +111,30 @@ def cmd_init(args):
         print(SYNC_TIP)
     if migrate.needs_migration(paths):
         print("Old-format data found: run `veilkeep migrate`.")
+    _vault_encryption(args, paths)
     print("Next: veilkeep connect claude-code   (or claude-desktop, cursor --work, codex)")
+
+
+def _vault_encryption(args, paths: config.Paths) -> None:
+    """`init --encrypt-vault [--identity-file F]` / `init --decrypt-vault`."""
+    if args.identity_file and not args.encrypt_vault:
+        raise ValueError("--identity-file goes with --encrypt-vault")
+    if args.decrypt_vault:
+        result = encryption.disable(paths)
+        print(f"Vault decrypted: {result['vault']} (plaintext again).")
+        print(f"The key stays in the OS keychain ({encryption.KEYCHAIN_SERVICE} / {result['keychain_entry']}); "
+              "old encrypted copies still need it.")
+    elif args.encrypt_vault:
+        result = encryption.enable(paths, Path(args.identity_file).expanduser() if args.identity_file else None)
+        if result["encrypted"]:
+            print(f"Vault encrypted: {result['vault']}. The plaintext tokens.yaml was removed.")
+        else:
+            print(f"Vault already encrypted: {result['vault']}. This device's keychain has a working key for it.")
+        if result["generated"]:
+            print("\nYour vault key (age identity), shown ONCE. Save it in a password manager now:")
+            print(f"\n    {result['generated']}\n")
+            print("Anyone with this key and a copy of the vault can read it. Without it, a lost keychain means a lost vault.")
+            print("On another device: save it to a file, run `veilkeep init --encrypt-vault --identity-file FILE`, delete the file.")
 
 
 def cmd_connect(args):
@@ -274,6 +300,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--topics", help=f"comma-separated topic templates (default: all of {', '.join(scaffold.topic_templates())})")
     p.add_argument("-y", "--yes", action="store_true",
                    help=f"don't ask; use {DEFAULT_DATA_DIR} and {DEFAULT_VAULT_DIR} unless folders are given or configured")
+    crypt = p.add_mutually_exclusive_group()
+    crypt.add_argument("--encrypt-vault", action="store_true",
+                       help="encrypt the vault as tokens.yaml.age, key in the OS keychain (needs veilkeep[encrypt])")
+    crypt.add_argument("--decrypt-vault", action="store_true", help="turn vault encryption off again (plaintext tokens.yaml)")
+    p.add_argument("--identity-file", metavar="FILE",
+                   help="with --encrypt-vault: use the age key in FILE (e.g. from your first device) instead of a new one")
     p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("connect", help="connect an app, or every installed one with --all")
