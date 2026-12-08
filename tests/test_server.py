@@ -52,3 +52,11 @@ def test_work_mode_enforced_for_correct_and_write_for_real_through_the_server(pa
     assert out.startswith("Not written") and "Robin" not in out
     assert not (paths.state_dir / "outbox" / "x.txt").exists()
 
+
+
+def test_candidates_come_back_as_text_and_are_logged_without_values(paths):
+    mcp = build(paths)
+    out = call(mcp, "remember", topic="career", fact="Meets Casey Sample at casey@example.org")
+    assert out.startswith("Not saved:") and "casey@example.org" in out
+    log = (paths.state_dir / "access.jsonl").read_text()
+    assert "casey@example.org" not in log and "Casey" not in log
