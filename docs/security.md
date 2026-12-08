@@ -29,11 +29,10 @@ facts, even without names.
 - **The vault is plaintext.** Anyone or anything with access to your user account on a
   device that syncs it can read it. Disk encryption, `600` permissions and syncing it to
   fewer devices reduce the exposure; they don't remove it.
-- **Windows file permissions.** On macOS and Linux persona creates the vault, outbox, access
+- **Windows file permissions.** On macOS and Linux Veilkeep creates the vault, outbox, access
   log and config file owner-only (`600`) and their folders `700`, with no moment where they
-  are more open (files are created with their final mode, not changed afterwards). Windows
-  has no such permission bits, so persona cannot restrict those files there; they inherit
-  the permissions of the folder they live in. Keep them under your user profile.
+  are more open (files are created with their final mode, not changed afterwards). See
+  [Windows](#windows) for what you get there instead.
 - **Apps with shell or file access** can read any file you can, including the vault.
   The instructions tell them not to; Claude Code's `permissions.deny` can block its Read
   tool (see setup). Shell commands are not blocked.
@@ -45,9 +44,29 @@ facts, even without names.
   Connect personal-mode apps only to accounts whose terms you accept, and keep personal
   topics out of work accounts your employer administers.
 
+## Windows
+
+Windows has no POSIX permission bits: the `chmod` calls Veilkeep makes do nothing there, and it
+does not set or read Windows ACLs. What that means in practice:
+
+- **What protects your files.** New files inherit the access rules (ACL) of the folder they are
+  created in. Under your user profile (`C:\Users\<you>`, which includes the default
+  `%USERPROFILE%\veilkeep\…` folders and `%LOCALAPPDATA%`), Windows normally grants access only to
+  you, SYSTEM and administrators. Outside it (for example `C:\veilkeep` or a second drive), other
+  accounts on the PC can often read them.
+- **What `veilkeep check` verifies on Windows.** It says explicitly that file permissions are
+  not verified, then checks the vault's location: it warns if the vault is outside your user
+  profile, or inside OneDrive (which would upload the plaintext vault).
+- **What it does not do.** Veilkeep doesn't tighten ACLs (changing inheritance with `icacls` can
+  lock out backup or sync tools, and can't be tested reliably across Windows editions and
+  languages). If you need more, remove inherited access yourself, for example
+  `icacls "%USERPROFILE%\veilkeep\vault" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`.
+- **Same as everywhere else.** The vault is plaintext: turn on BitLocker (or device encryption),
+  and keep it out of OneDrive and other cloud folders.
+
 ## Recommendations
 
-1. Turn on full-disk encryption on every device that syncs the vault.
+1. Turn on full-disk encryption (FileVault, LUKS, BitLocker) on every device that syncs the vault.
 2. Connect work tools with `--work`.
 3. Run `veilkeep check` weekly, or after editing files by hand.
 4. Turn off apps' own memory features for personal topics, so facts live in one place.

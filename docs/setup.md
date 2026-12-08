@@ -154,10 +154,12 @@ the flag in any editor.
 
 On every device that syncs the vault:
 
-- [ ] FileVault (full-disk encryption) is on
-- [ ] the vault folder is `700` and `tokens.yaml` is `600` (`init` sets this, `check`
-      reports changes)
-- [ ] it's not inside iCloud Drive, Dropbox or another cloud folder
+- [ ] full-disk encryption is on (FileVault, LUKS, BitLocker)
+- [ ] macOS and Linux: the vault folder is `700` and `tokens.yaml` is `600` (`init` sets
+      this, `check` reports changes)
+- [ ] Windows: the vault is under your user profile (`check` warns otherwise); Veilkeep
+      can't set permissions there, see [security](security.md#windows)
+- [ ] it's not inside iCloud Drive, OneDrive, Dropbox or another cloud folder
 - [ ] backups containing it are encrypted
 
 Optional: stop Claude Code from opening the vault with its Read tool. Add this to

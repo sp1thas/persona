@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+from collections.abc import Mapping
 from pathlib import Path
 
 from veilkeep import store
@@ -16,6 +17,44 @@ V1_LEFTOVERS = ("modules", "inbox", "changelog", "policy.yaml")
 
 def _mode(path: Path) -> int:
     return stat.S_IMODE(path.stat().st_mode)
+
+
+POSIX_PERMISSIONS = os.name == "posix"  # False on Windows
+CLOUD_FOLDER_ENV = ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
+
+
+def _inside(child: Path, parent: Path) -> bool:
+    try:
+        child.resolve().relative_to(parent.resolve())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def windows_vault_notes(vault_dir: Path, environ: Mapping[str, str]) -> list[str]:
+    """What `check` can tell about the vault on Windows, where POSIX permission bits don't exist.
+
+    Windows protects files with ACLs inherited from their folder, which Veilkeep neither sets
+    nor reads (see docs/security.md). What it can check: the vault sits under your user
+    profile (whose ACL normally admits only you, SYSTEM and administrators) and outside
+    OneDrive, which would upload the plaintext vault.
+    """
+    notes = [
+        "Windows: file permissions are not verified (no POSIX permission bits; files inherit "
+        "the access rules of their folder). Checked instead: the vault's location."
+    ]
+    profile = environ.get("USERPROFILE")
+    if profile and not _inside(vault_dir, Path(profile)):
+        notes.append(
+            f"{vault_dir} is outside your user profile ({profile}), so other accounts on this PC may "
+            "be able to read it: move it under your profile."
+        )
+    for var in CLOUD_FOLDER_ENV:
+        cloud = environ.get(var)
+        if cloud and _inside(vault_dir, Path(cloud)):
+            notes.append(f"{vault_dir} is inside OneDrive ({cloud}), which uploads the plaintext vault: move it out.")
+            break
+    return notes
 
 
 def conflicts(paths: Paths) -> list[Path]:
@@ -40,13 +79,13 @@ def _check(paths: Paths, *, fix: bool) -> dict:
         notes.append("No vault folder configured: names can't be tokenized or filled in.")
     elif (vault_file := paths.vault_file) is not None and vault_file.exists():
         assert paths.vault_dir is not None  # vault_file exists only when vault_dir is set
-        if os.name != "posix":
-            notes.append("Vault permissions can't be checked on this platform (no POSIX permission bits).")
-        else:
+        if POSIX_PERMISSIONS:
             if _mode(vault_file) & 0o077:
                 problems.append(f"{vault_file} can be read by other users: run chmod 600 on it.")
             if _mode(paths.vault_dir) & 0o077:
                 problems.append(f"{paths.vault_dir} can be opened by other users: run chmod 700 on it.")
+        else:
+            notes += windows_vault_notes(paths.vault_dir, os.environ)
 
     for name in store.topic_names(paths.data_dir):
         try:

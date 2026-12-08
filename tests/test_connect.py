@@ -348,3 +348,17 @@ def test_connect_all_dry_run_writes_nothing(targets, monkeypatch):
     result = connect.connect_all(dry_run=True)
     assert len(result["connected"]) == 2 and result["connected"][0].startswith("Would run: claude mcp add")
     assert not targets["codex"].exists()
+
+
+def test_connect_writes_windows_locations(tmp_path, monkeypatch):
+    home = tmp_path / "Users" / "alex"
+    appdata = home / "AppData" / "Roaming"
+    paths = connect.app_paths(home=home, platform="win32", environ={"APPDATA": str(appdata)})
+    for app, path in paths.items():
+        monkeypatch.setitem(connect.APPS, app, path)
+    for app in ("claude-desktop", "vscode", "zed", "cursor", "windsurf", "gemini", "codex"):
+        connect.connect(app)
+    assert (appdata / "Claude" / "claude_desktop_config.json").exists()
+    assert (appdata / "Code" / "User" / "mcp.json").exists()
+    assert (appdata / "Zed" / "settings.json").exists()
+    assert (home / ".codex" / "config.toml").exists()
