@@ -9,8 +9,6 @@ Paths are re-read on every call, so changes synced by Syncthing apply without a 
 from __future__ import annotations
 
 import argparse
-import json
-import os
 import sys
 from datetime import datetime
 from typing import Annotated
@@ -18,7 +16,7 @@ from typing import Annotated
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-from veilkeep import api, config, interview, store
+from veilkeep import accesslog, api, config, interview
 from veilkeep.store import VeilkeepError
 
 INSTRUCTIONS = """\
@@ -55,11 +53,8 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         return config.resolve(**overrides)
 
     def log(p: config.Paths, tool: str, **fields) -> None:
-        store.ensure_private_dir(p.state_dir)
         record = {"ts": datetime.now().isoformat(timespec="seconds"), "mode": mode, "tool": tool, **fields}
-        fd = os.open(p.state_dir / "access.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-        with os.fdopen(fd, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(record) + "\n")
+        accesslog.append(p, record)  # rotates at log_max_bytes (config.toml)
 
     @mcp.tool()
     def read_persona(topic: str = "") -> str:

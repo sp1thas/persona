@@ -9,7 +9,7 @@ copied or committed here.
 - `src/veilkeep/api.py`: the five operations (read, search, remember, correct, write_for_real)
 - `src/veilkeep/server.py`: `veilkeep-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
 - `src/veilkeep/interview.py`: the `interview` MCP prompt, built from the bundled topic templates
-- `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate | export | undo | review`, one module per command (`connect.py` also holds `disconnect`, `history.py` is `undo`)
+- `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate | export | undo | review | log`, one module per command (`connect.py` also holds `disconnect`, `history.py` is `undo`, `accesslog.py` is `log` and the log rotation)
 - `src/veilkeep/store.py`, `vault.py`, `config.py`: topic files, placeholders, folder resolution
 - `src/veilkeep/templates/`: `core.md`, topic templates, `.stignore`
 - `examples/`: a **fake** persona used by tests and `just demo`
@@ -36,13 +36,13 @@ copied or committed here.
 
 ## Rules
 
-- Keep it small: five MCP tools (`read_persona`, `remember`, `correct`, `write_for_real`, `search`; `interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`. Prefer improving these over adding new ones. Forgetting a fact is `correct` with an empty `new`, not a separate tool; export, undo, the change log and the review queue are CLI commands, not MCP tools.
+- Keep it small: five MCP tools (`read_persona`, `remember`, `correct`, `write_for_real`, `search`; `interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`, `log`. Prefer improving these over adding new ones. Forgetting a fact is `correct` with an empty `new`, not a separate tool; export, undo, the change log and the review queue are CLI commands, not MCP tools.
 - Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`,
   `migrate`, `review` and `undo`), so tokenizing always happens, and runs inside
   `store.recording` so it lands in the change log that `undo` reads. Read-modify-write cycles run inside
   `store.write_lock` so concurrent apps cannot lose updates. The vault is written only by `Vault.save`.
 - MCP tools never return vault values; `write_for_real` returns a location.
-- Log every MCP tool call to `access.jsonl`.
+- Log every MCP tool call to `access.jsonl` through `accesslog.append` (it rotates the file).
 - Re-read config per call; don't cache paths or files in the server.
 - Tests use copies of `examples/` in `tmp_path` (data folders inside this repo are rejected
   by design). `conftest.py` isolates the environment from the real config.
