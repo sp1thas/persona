@@ -54,13 +54,18 @@ def _check(paths: Paths, *, fix: bool) -> dict:
         except (VeilkeepError, ValueError) as exc:
             problems.append(f"{name}: can't read the front-matter ({exc}).")
             continue
-        leaked = vault.leaks(topic.body)
+        meta_text = "\n".join(str(v) for v in topic.meta.values() if isinstance(v, str))  # e.g. description
+        leaked = sorted(set(vault.leaks(topic.body)) | set(vault.leaks(meta_text)))
         if leaked and fix:
             topic.body, _ = vault.tokenize(topic.body)
+            for key, value in list(topic.meta.items()):
+                if isinstance(value, str):
+                    topic.meta[key], _ = vault.tokenize(value)
             store.save(topic)
             fixed.append(f"{name}: replaced real names with {', '.join('{{' + t + '}}' for t in leaked)}")
         elif leaked:
-            problems.append(f"{name}: contains real names for {', '.join(leaked)} (run `veilkeep check --fix`).")
+            where = "its front-matter" if vault.leaks(meta_text) and not vault.leaks(topic.body) else "it"
+            problems.append(f"{name}: {where} contains real names for {', '.join(leaked)} (run `veilkeep check --fix`).")
         unknown = tokens_in(topic.body) - set(vault.values)
         if unknown and vault.configured:
             problems.append(f"{name}: tokens missing from the vault: {', '.join(sorted(unknown))}.")

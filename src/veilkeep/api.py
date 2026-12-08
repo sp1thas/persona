@@ -61,6 +61,16 @@ def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
     return "\n".join(lines)
 
 
+MAX_FACT = 2000
+MAX_NEW_NAMES = 20
+MAX_NAME_VALUE = 200
+
+
+def _limit(label: str, text: str, maximum: int = MAX_FACT) -> None:
+    if len(text) > maximum:
+        raise VeilkeepError(f"{label} is too long ({len(text)} characters, the limit is {maximum}); shorten it or split it into several facts")
+
+
 def _vault_for(paths: Paths, work: bool) -> Vault:
     """The vault a caller may use: work apps see only `work: true` entries."""
     vault = Vault(paths.vault_file)
@@ -68,6 +78,11 @@ def _vault_for(paths: Paths, work: bool) -> Vault:
 
 
 def _store_names(vault: Vault, new_names: dict[str, str] | None, *, work: bool = False) -> list[str]:
+    if new_names:
+        if len(new_names) > MAX_NEW_NAMES:
+            raise VeilkeepError(f"too many new_names ({len(new_names)}, the limit is {MAX_NEW_NAMES}); send fewer at a time")
+        for raw, value in new_names.items():
+            _limit(f"the value for {raw!r}", str(value), MAX_NAME_VALUE)
     if work and new_names:
         # Any collision with a hidden token would reveal it, so work apps never add names.
         raise VeilkeepError("work apps can't add new names; add them from a personal-mode app")
@@ -99,6 +114,8 @@ def remember(
     with store.write_lock(paths.state_dir):
         if not fact.strip():
             raise VeilkeepError("empty fact")
+        _limit("the fact", fact)
+        section = store.clean_section(section) if section.strip() else ""
         name = store.topic_name(topic or CORE)
         exists = name in store.topic_names(paths.data_dir)
         target = store.load(paths.data_dir, name) if exists else store.new_topic(paths.data_dir, name, private=not work)
@@ -129,6 +146,8 @@ def correct(
 ) -> dict:
     """Replace a saved fact, or remove it when `new` is empty."""
     with store.write_lock(paths.state_dir):
+        _limit("old", old)
+        _limit("new", new)
         name = store.topic_name(topic or CORE)
         target = store.load(paths.data_dir, name)
         if not _visible(target, work):
