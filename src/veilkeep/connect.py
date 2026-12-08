@@ -1,7 +1,8 @@
 """`veilkeep connect <app>` / `--all`: register veilkeep-mcp with apps in one step.
+`veilkeep disconnect <app>` / `--all` undoes it, removing only Veilkeep's own entries.
 
 Edits each app's own MCP config (a `.bak` copy is kept) or, for Claude Code, runs
-`claude mcp add`. `--work` registers `veilkeep-work-mcp`: private topics hidden.
+`claude mcp add` / `remove`. `--work` registers `veilkeep-work-mcp`: private topics hidden.
 Config locations follow each app's conventions on macOS, Linux and Windows.
 """
 
@@ -13,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -216,7 +218,7 @@ def _codex_config(path: Path, work: bool, dry_run: bool) -> str:
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     # Drop existing blocks for this server and its pre-rename name (up to the next table header).
     for name in (NAME, LEGACY_NAME):
-        text = re.sub(rf"(?ms)^\[mcp_servers\.{name}\]\n.*?(?=^\[|\Z)", "", text)
+        text = re.sub(_codex_block(name), "", text)
     text = text.rstrip()
     command, args = server_invocation(work)
     # json.dumps writes valid TOML basic strings (Windows backslashes are escaped).
@@ -278,3 +280,117 @@ def connect_all(*, work: bool = False, dry_run: bool = False) -> dict[str, list[
         except (OSError, ValueError, RuntimeError) as exc:
             result["failed"].append(f"{app}: {exc}")
     return result
+
+
+# --- disconnect and registration lookup -------------------------------------------------
+
+
+def _codex_block(name: str) -> str:
+    return rf"(?ms)^\[mcp_servers\.{name}\]\n.*?(?=^\[|\Z)"
+
+
+def _disconnect_json(path: Path, fmt: Format, dry_run: bool) -> list[str]:
+    if not path.exists():
+        return []
+    config, _ = _load_json(path)
+    servers = config.get(fmt.key)
+    if not isinstance(servers, dict):
+        return []
+    removed = [name for name in (NAME, LEGACY_NAME) if name == NAME and name in servers or _is_legacy_entry(servers.get(name))]
+    if removed and not dry_run:
+        for name in removed:
+            del servers[name]
+        _write(path, json.dumps(config, indent=2, ensure_ascii=False) + "\n")
+    return removed
+
+
+def _disconnect_codex(path: Path, dry_run: bool) -> list[str]:
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8")
+    removed = []
+    for name in (NAME, LEGACY_NAME):
+        match = re.search(_codex_block(name), text)
+        if match and (name == NAME or "persona-mcp" in match.group(0)):
+            text = text[: match.start()] + text[match.end() :]
+            removed.append(name)
+    if removed and not dry_run:
+        _write(path, text.rstrip() + "\n" if text.strip() else "")
+    return removed
+
+
+def _disconnect_claude_code(dry_run: bool) -> list[str]:
+    if not shutil.which("claude"):
+        raise RuntimeError("the `claude` command isn't on your PATH")
+    removed = []
+    for name in (NAME, LEGACY_NAME):
+        found = subprocess.run(["claude", "mcp", "get", name], capture_output=True, text=True)
+        if found.returncode != 0 or (name == LEGACY_NAME and "persona-mcp" not in found.stdout):
+            continue
+        if not dry_run:
+            result = subprocess.run(["claude", "mcp", "remove", name, "-s", "user"], capture_output=True, text=True)
+            if result.returncode != 0:
+                raise RuntimeError(f"`claude mcp remove {name}` failed: {(result.stderr or result.stdout).strip()}")
+        removed.append(name)
+    return removed
+
+
+def disconnect(app: str, *, dry_run: bool = False) -> str:
+    """Remove Veilkeep's entry (and the pre-rename `persona` one) from an app; nothing else is touched."""
+    if app not in APPS:
+        raise ValueError(f"unknown app {app!r}; choose one of {', '.join(APPS)}")
+    fmt, target = FORMATS[app], APPS[app]
+    if fmt.kind == "cli":
+        removed = _disconnect_claude_code(dry_run)
+        where = "Claude Code"
+    else:
+        assert target is not None
+        removed = _disconnect_codex(target, dry_run) if fmt.kind == "toml" else _disconnect_json(target, fmt, dry_run)
+        where = str(target)
+    if not removed:
+        return f"Veilkeep isn't registered with {app}; nothing to do."
+    verb = "Would remove" if dry_run else "Removed"
+    backup = "" if dry_run or fmt.kind == "cli" else f" (previous version: {Path(where).name}.bak)"
+    return f"{verb} {', '.join(removed)} from {where}{backup}."
+
+
+def disconnect_all(*, dry_run: bool = False) -> dict[str, list[str]]:
+    """Disconnect every installed app; returns `disconnected` messages, `failed` errors, `skipped` apps."""
+    result: dict[str, list[str]] = {"disconnected": [], "failed": [], "skipped": []}
+    for app in APPS:
+        if not installed(app):
+            result["skipped"].append(app)
+            continue
+        try:
+            result["disconnected"].append(f"{app}: {disconnect(app, dry_run=dry_run)}")
+        except (OSError, ValueError, RuntimeError) as exc:
+            result["failed"].append(f"{app}: {exc}")
+    return result
+
+
+def registration(app: str) -> list[str] | None:
+    """The command line registered for Veilkeep in an app, or None if it isn't registered."""
+    fmt, target = FORMATS[app], APPS[app]
+    if fmt.kind == "cli":
+        if not shutil.which("claude"):
+            return None
+        found = subprocess.run(["claude", "mcp", "get", NAME], capture_output=True, text=True)
+        if found.returncode != 0:
+            return None
+        fields = dict(
+            line.strip().split(":", 1) for line in found.stdout.splitlines() if ":" in line and line.startswith(" ")
+        )
+        command = fields.get("Command", "").strip()
+        return [command, *fields.get("Args", "").split()] if command else []
+    assert target is not None
+    if not target.exists():
+        return None
+    if fmt.kind == "toml":
+        entry = tomllib.loads(target.read_text(encoding="utf-8")).get("mcp_servers", {}).get(NAME)
+    else:
+        servers = _load_json(target)[0].get(fmt.key)
+        entry = servers.get(NAME) if isinstance(servers, dict) else None
+    if not isinstance(entry, dict):
+        return None
+    extra = entry.get("args")
+    return [str(entry.get("command", "")), *(str(a) for a in extra)] if isinstance(extra, list) else [str(entry.get("command", ""))]

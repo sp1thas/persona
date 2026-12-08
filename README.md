@@ -94,7 +94,10 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 |---|---|
 | `veilkeep init [-y] [--data-dir …] [--vault-dir …] [--topics a,b]` | Ask for (or default) folder paths, save them and create missing files. Safe to re-run |
 | `veilkeep connect <app>\|--all [--work] [--dry-run]` | Connect `claude-code`, `claude-desktop`, `cursor`, `windsurf`, `zed`, `vscode`, `gemini` or `codex`; `--all` connects every installed one |
+| `veilkeep disconnect <app>\|--all [--dry-run]` | Remove Veilkeep's entry (and the pre-rename `persona` one) from an app; nothing else is touched and a `.bak` is kept |
 | `veilkeep check [--fix]` | Health report; `--fix` tokenizes hand-typed real names |
+| `veilkeep doctor` | Is the install healthy: server binary, folders, permissions, registration per app. Each problem comes with a fix |
+| `veilkeep --version` | Print the version |
 | `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
 | `veilkeep migrate` | Upgrade data files to the current format (backup kept) |
 

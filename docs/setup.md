@@ -106,6 +106,10 @@ files: `connect` reads them, but writes plain JSON, so the comments end up only 
 Add `--dry-run` to see the change first. Run `connect` again to switch an app between
 personal and work mode.
 
+To undo it, `veilkeep disconnect <app>` (or `--all`) removes Veilkeep's entry, and the
+pre-rename `persona` entry, from the app's config; other servers and settings are kept and
+the previous file is saved as `.bak`. For Claude Code it runs `claude mcp remove`.
+
 What `connect` registers depends on how Veilkeep is installed:
 
 | Install | Registered command |
@@ -179,8 +183,14 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 
 ## Troubleshooting
 
+Start with `veilkeep doctor`. It checks the server binaries apps start, your folders and
+their data format, file permissions, and whether each installed app has Veilkeep registered
+with a command that still exists. Every failed check prints the command that fixes it, and
+it changes nothing itself.
+
 | Problem | Fix |
 |---|---|
+| `doctor`: `registered command not found` | Veilkeep moved or was reinstalled elsewhere: run `veilkeep connect <app>` again |
 | `No data dir configured` | Run `veilkeep init` |
 | `… is inside a git repository` | Move the folder out; personal data must never be committed |
 | An app doesn't show Veilkeep | Restart the app. Then check its MCP log: Claude Desktop writes `~/Library/Logs/Claude/mcp-server-veilkeep.log` |
