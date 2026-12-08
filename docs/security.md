@@ -3,7 +3,8 @@
 Veilkeep reduces how much of your real identity is stored with and re-sent to AI apps,
 and keeps private topics away from work tools. It is **pseudonymization, not
 anonymization**: a detailed profile can still point to you through combinations of
-facts, even without names.
+facts, even without names. [Honest limits](limits.md) shows, with examples, what the AI
+vendor still sees.
 
 ## What is protected
 
@@ -11,7 +12,7 @@ facts, even without names.
 |---|---|
 | Known real names stored in topic files | Every save replaces them with placeholders; `veilkeep check` finds hand-typed ones, `--fix` replaces them |
 | Real names re-sent to models later | Apps read placeholders; real values are filled in on your machine by `write_for_real`, which returns only a location |
-| Work tools seeing private topics | Apps connected with `--work` run a separate `veilkeep-work-mcp` process that is work mode by construction (no flag to turn it off), drops private topics and non-`work` vault entries as soon as it parses them, and answers for a private topic exactly as for one that doesn't exist. `write_for_real` fills only vault tokens marked `work: true`, and `write_for_real` fills only vault tokens marked `work: true` |
+| Work tools seeing private topics | Apps connected with `--work` run a separate `veilkeep-work-mcp` process that is work mode by construction (no flag to turn it off), drops private topics and non-`work` vault entries as soon as it parses them, and answers for a private topic exactly as for one that doesn't exist. `write_for_real` fills only vault tokens marked `work: true` |
 | A work app probing the vault for private names | In work mode only `work: true` vault entries are visible: private values are not matched, error messages are identical for private and non-existent tokens, and work apps can't add names |
 | Filled text lingering in the clipboard | Cleared after 60 seconds unless you copied something else (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`) |
 | A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
@@ -22,7 +23,9 @@ facts, even without names.
 ## What is not protected
 
 - **What you type in a chat.** If you say "Maria moved to Lyon", the app's vendor sees
-  "Maria". Placeholders protect what is stored and re-sent later, not your message.
+  "Maria". Placeholders protect what is stored and re-sent later, not your message. The
+  same goes for the real values a model writes into tool calls (`new_names`, `keep`, search
+  queries). See [Honest limits](limits.md).
 - **New names the app doesn't flag.** Only names in the vault are replaced automatically.
   If an app saves a new name without passing it in `new_names`, it stays in the file
   until you notice it. Review saves now and then.
