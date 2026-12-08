@@ -150,6 +150,7 @@ The full documentation is published at **<https://sp1thas.github.io/veilkeep/>**
 - [docs/comparison.md](docs/comparison.md): how Veilkeep compares with other memory tools for AI apps (as of 2026-12, with sources)
 - [docs/limits.md](docs/limits.md): honest limits: placeholders hide names, not context, and the AI vendor sees what you type
 - [docs/upgrading.md](docs/upgrading.md): upgrading from 0.1 / persona
+- [docs/integrations/pennyloom.md](docs/integrations/pennyloom.md): spec for the optional, read-only Pennyloom integration (not implemented yet)
 
 ## Development
 

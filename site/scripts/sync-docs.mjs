@@ -21,7 +21,7 @@ function rewriteLinks(text, fromDir) {
     const [path, anchor] = target.split('#');
     const repoPath = join(fromDir, path).replaceAll('\\', '/');
     const hash = anchor ? `#${anchor}` : '';
-    const doc = repoPath.match(/^docs\/([\w-]+)\.md$/);
+    const doc = repoPath.match(/^docs\/((?:[\w-]+\/)?[\w-]+)\.md$/);
     if (doc) return `](${BASE}/${doc[1]}/${hash})`;
     return `](${REPO_URL}/${repoPath}${hash})`;
   });
@@ -50,15 +50,26 @@ function readmeUsage() {
   return `# Usage\n\n${chunks.join('\n')}`;
 }
 
+// docs/*.md, plus one level of subfolders (docs/integrations/*.md), keeping the folder in the URL.
+const SUBDIRS = ['integrations'];
+
 mkdirSync(out, { recursive: true });
 for (const name of readdirSync(out)) {
   if (name.endsWith('.md')) rmSync(join(out, name));
 }
+for (const dir of SUBDIRS) rmSync(join(out, dir), { recursive: true, force: true });
 
-const docs = readdirSync(join(repo, 'docs')).filter((n) => n.endsWith('.md'));
-for (const name of docs) {
-  const src = readFileSync(join(repo, 'docs', name), 'utf8').replaceAll('\r\n', '\n');
-  writeFileSync(join(out, name), toPage(rewriteLinks(src, 'docs'), `docs/${name}`));
+const docs = [];
+for (const dir of ['', ...SUBDIRS]) {
+  const from = join('docs', dir).replaceAll('\\', '/');
+  const names = readdirSync(join(repo, from)).filter((n) => n.endsWith('.md'));
+  if (names.length) mkdirSync(join(out, dir), { recursive: true });
+  for (const name of names) {
+    const rel = dir ? `${dir}/${name}` : name;
+    const src = readFileSync(join(repo, from, name), 'utf8').replaceAll('\r\n', '\n');
+    writeFileSync(join(out, rel), toPage(rewriteLinks(src, from), `docs/${rel}`));
+    docs.push(rel);
+  }
 }
 writeFileSync(
   join(out, 'usage.md'),
