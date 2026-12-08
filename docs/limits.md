@@ -66,6 +66,24 @@ That is a profile, not an anonymous record. Some ways it gets narrowed down:
 - **Your account.** The vendor knows who pays for the account the app runs under. Veilkeep
   cannot hide your own identity from an app you are signed into.
 
+## Matching is not perfect
+
+Veilkeep replaces a stored value wherever it appears as a whole word, ignoring case and
+accents. Anything that is not literally the stored value can still be saved in the clear:
+
+- **Other forms of a name.** Inflected forms (`Γιώργου` for a stored `Γιώργος`), nicknames
+  and misspellings are not matched. Store each form you use as its own entry if it matters.
+- **Unstored details.** A name, email, phone number or IBAN that is not in the vault is caught
+  only by a heuristic check when a fact is saved. It favours few false alarms, so it misses
+  some names (for example a single first name at the start of a sentence).
+- **Short values.** Values under three characters are never replaced, to avoid replacing
+  parts of ordinary words.
+- **Common words.** A stored value that is also an ordinary word (a name like "May") is
+  replaced everywhere it appears.
+
+`veilkeep check` finds stored values left in the topic files; `veilkeep check --fix` replaces
+them.
+
 ## What Veilkeep protects, and what it does not
 
 | Veilkeep does | Veilkeep does not |
