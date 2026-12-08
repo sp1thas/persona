@@ -3,12 +3,16 @@
 ## 1. Install
 
 ```bash
-cd veilkeep && just setup
+uv tool install veilkeep
 ```
 
-This installs `veilkeep` and `veilkeep-mcp` on your PATH (usually `~/.local/bin`) in
-editable mode, so pulling new code takes effect immediately. It also turns on a git hook
-that blocks commits containing real names from your vault.
+This puts `veilkeep`, `veilkeep-mcp` and `veilkeep-work-mcp` on your PATH (usually
+`~/.local/bin`). `pipx install veilkeep` works the same way, and `uvx veilkeep …` runs it
+without installing. Upgrade with `uv tool upgrade veilkeep`.
+
+Working on Veilkeep itself? Clone the repo and run `just setup` (or `uv sync`): it installs
+in editable mode and turns on a git hook that blocks commits containing real names from
+your vault. `just` is optional; every recipe is a plain `uv` command.
 
 ## 2. Choose folders
 
@@ -148,7 +152,7 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 ## Another device
 
 1. Share the folders to it (for example in Syncthing).
-2. Clone the repo and run `just setup`.
+2. Install it there: `uv tool install veilkeep`.
 3. Run `veilkeep init` and give this device's paths (or accept the defaults if the folders
    arrive at `~/veilkeep/data` and `~/veilkeep/vault`).
 4. Run `veilkeep connect` for each app.
