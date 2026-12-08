@@ -23,22 +23,56 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Tag must be signed and verified by GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME")
+          if [ "$(echo "$ref" | jq -r .object.type)" != "tag" ]; then
+            echo "::error::$GITHUB_REF_NAME is a lightweight tag; push a signed tag (git tag -s)"; exit 1
+          fi
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(echo "$ref" | jq -r .object.sha)" --jq .verification.verified)
+          test "$verified" = "true" || { echo "::error::the signature on $GITHUB_REF_NAME is not verified by GitHub"; exit 1; }
       - name: Tag must match the package version
         run: |
-          version=$(uv version --short)
-          init=$(python3 -c "import re,pathlib;print(re.search(r'__version__ = \"(.+?)\"', pathlib.Path('src/veilkeep/__init__.py').read_text()).group(1))")
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != pyproject v$version"; exit 1; }
-          test "$version" = "$init" || { echo "__init__ $init != pyproject $version"; exit 1; }
+          uvx --from packaging python - <<'PY'
+          import os, re, pathlib, subprocess
+          from packaging.version import Version
+          tag = Version(os.environ["GITHUB_REF_NAME"].removeprefix("v"))
+          project = Version(subprocess.check_output(["uv", "version", "--short"], text=True).strip())
+          init = Version(re.search(r'__version__ = "(.+?)"', pathlib.Path("src/veilkeep/__init__.py").read_text()).group(1))
+          assert tag == project == init, f"tag {tag}, pyproject {project}, __init__ {init} must match"
+          PY
+      - name: No known vulnerabilities in runtime dependencies
+        run: |
+          uv export --no-dev --no-emit-project --frozen --no-hashes -o requirements.txt
+          uvx pip-audit -r requirements.txt --disable-pip --no-deps
       - run: uv build
+      - name: SBOM (CycloneDX)
+        run: |
+          mkdir -p sbom
+          uv export --format cyclonedx1.5 --no-dev --frozen -o "sbom/veilkeep-${GITHUB_REF_NAME#v}.cdx.json"
+      - name: Release notes from the CHANGELOG
+        run: |
+          version=$(uv version --short)
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > sbom/RELEASE_NOTES.md
+          test -s sbom/RELEASE_NOTES.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
       - name: Smoke test the wheel
         run: uvx --from dist/*.whl veilkeep --help
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*
+          subject-path: |
+            dist/*
+            sbom/*.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/
           if-no-files-found: error
 
   pypi:
@@ -68,7 +102,15 @@ jobs:
         with:
           name: dist
           path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom/
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*|*a[0-9]*|*b[0-9]*|*rc[0-9]*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* sbom/*.cdx.json --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --notes-file sbom/RELEASE_NOTES.md --verify-tag $prerelease
