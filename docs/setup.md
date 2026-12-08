@@ -166,6 +166,8 @@ On every device that syncs the vault:
 - [ ] it's not inside iCloud Drive, OneDrive, Dropbox or another cloud folder
 - [ ] backups containing it are encrypted
 
+Optional: encrypt the vault on disk (next section).
+
 Optional: stop Claude Code from opening the vault with its Read tool. Add this to
 `~/.claude/settings.json`, using your vault path:
 
@@ -173,12 +175,49 @@ Optional: stop Claude Code from opening the vault with its Read tool. Add this t
 { "permissions": { "deny": ["Read(~/veilkeep/vault/**)"] } }
 ```
 
+### Encrypting the vault (optional)
+
+Off by default. With it on, the vault is stored as `tokens.yaml.age`, an
+[age](https://age-encryption.org) file, and its key (an age identity) is kept in the OS keychain:
+macOS Keychain, Windows Credential Manager, or the Secret Service (GNOME Keyring, KWallet) on
+Linux. See [security](security.md#vault-encryption-optional) for what this does and doesn't protect.
+
+1. Install the optional extra: `uv tool install 'veilkeep[encrypt]'` (or
+   `pipx install 'veilkeep[encrypt]'`; in a clone, `uv sync --extra encrypt`).
+2. Run `veilkeep init --encrypt-vault`. It creates a key, stores it in the keychain, writes
+   `tokens.yaml.age`, checks that it reads back identically and deletes `tokens.yaml`.
+3. **The key is printed once.** Save it in a password manager. It's what other devices need, and
+   the only way back in if this device's keychain is lost. Anyone holding the key and a copy of
+   the vault can read it.
+
+Everything else (the MCP tools, `check`, `migrate`, the commit guard) works as before.
+`veilkeep doctor` shows whether encryption is on and whether this device can open the vault.
+
+- **Another device**: the encrypted vault arrives through sync, but the keychain doesn't. Install
+  the extra, put the key in a file (one line, `AGE-SECRET-KEY-1…`; a file made by `age-keygen`
+  works too), run `veilkeep init --encrypt-vault --identity-file FILE`, then delete the file.
+  Veilkeep checks that the key opens the vault before storing it.
+- **Lost the printed key?** Read it back from the keychain on a device that has it: the entry has
+  service `veilkeep` and account `vault-identity:<absolute vault folder>` (`doctor` prints both).
+  On macOS: `security find-generic-password -s veilkeep -a 'vault-identity:/path/to/vault' -w`;
+  on Linux: `secret-tool lookup service veilkeep username 'vault-identity:/path/to/vault'`; on
+  Windows: Credential Manager, or `python -c "import keyring; print(keyring.get_password('veilkeep', 'vault-identity:C:\\path\\to\\vault'))"`.
+  The account name holds the folder path, so a device whose vault lives elsewhere has its own entry.
+- **Turning it off**: `veilkeep init --decrypt-vault` writes `tokens.yaml` back and removes
+  `tokens.yaml.age`. The key stays in the keychain, since older encrypted copies still need it.
+- **Editing a value by hand**: turn encryption off, edit `tokens.yaml`, turn it on again.
+- Deleting `tokens.yaml` doesn't erase older plaintext copies: Syncthing versions
+  (`.stversions`), backups and other devices' sync history may still hold them. Remove those too.
+- The commit guard needs the extra to check against an encrypted vault; the repo's hook runs
+  with `--all-extras`. Without it the guard fails closed with an install hint.
+
 ## Another device
 
 1. Share the folders to it (for example in Syncthing).
 2. Install it there: `uv tool install veilkeep`.
 3. Run `veilkeep init` and give this device's paths (or accept the defaults if the folders
-   arrive at `~/veilkeep/data` and `~/veilkeep/vault`).
+   arrive at `~/veilkeep/data` and `~/veilkeep/vault`). If the vault is encrypted, install
+   `veilkeep[encrypt]` and add `--encrypt-vault --identity-file FILE` (see above).
 4. Run `veilkeep connect` for each app.
 
 ## Troubleshooting
@@ -198,4 +237,6 @@ it changes nothing itself.
 | A topic reads as "no topic" in one app but exists | That app is in work mode and the topic is `private: true`. Remove `private: true`, or reconnect the app without `--work` |
 | `check` lists `sync-conflict` files | Syncthing saw the same file changed on two devices. Merge the copy into the original, then delete it |
 | Old-format files found, or `uses the older data format` | Run `veilkeep migrate` |
+| `the vault is encrypted, but age support is not installed` | Install the extra: `uv tool install 'veilkeep[encrypt]'` |
+| `this device's keychain has no key for it` | Import the key: `veilkeep init --encrypt-vault --identity-file FILE` |
 | `uses data format N, but this version of veilkeep only understands formats up to …` | Another device runs a newer Veilkeep: upgrade this one (`uv tool upgrade veilkeep`) |

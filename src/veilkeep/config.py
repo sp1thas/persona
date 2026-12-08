@@ -77,7 +77,11 @@ class Paths:
 
     @property
     def vault_file(self) -> Path | None:
-        return self.vault_dir / "tokens.yaml" if self.vault_dir else None
+        """`tokens.yaml`, or `tokens.yaml.age` once the vault is encrypted (see encryption.py)."""
+        if self.vault_dir is None:
+            return None
+        encrypted = self.vault_dir / "tokens.yaml.age"
+        return encrypted if encrypted.exists() else self.vault_dir / "tokens.yaml"
 
     def as_dict(self) -> dict:
         return {

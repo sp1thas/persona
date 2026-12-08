@@ -1,4 +1,4 @@
-"""The vault: a plaintext `tokens.yaml` mapping TOKEN -> real value.
+"""The vault: `tokens.yaml` mapping TOKEN -> real value (plaintext by default).
 
     PARTNER: Robin Example
     BANK_MAIN: {value: Example Bank, note: day-to-day bank}   # long form also accepted
@@ -8,6 +8,9 @@
 Writes swap known real values for {{TOKENS}} automatically (`tokenize`). Values only
 leave this module through `fill`, whose output goes to the clipboard or a file,
 never back to a model.
+
+Optionally the vault is encrypted on disk as `tokens.yaml.age` (see encryption.py): a vault
+whose path ends in `.age` is decrypted on load and encrypted on save, transparently.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from pathlib import Path
 
 import yaml
 
+from veilkeep import encryption
 from veilkeep.store import (
     BASELINE_FORMAT,
     FORMAT_KEY,
@@ -60,9 +64,16 @@ def _split_marker(data: dict, where: str) -> tuple[dict, int]:
     return data, BASELINE_FORMAT
 
 
+def read_vault_text(path: Path) -> str:
+    """The YAML text of a vault file, decrypted first when it is `tokens.yaml.age`."""
+    if encryption.is_encrypted(path):
+        return encryption.decrypt_file(path)
+    return path.read_text(encoding="utf-8-sig")
+
+
 def vault_format(path: Path) -> int:
     """The format version of a vault file (no marker: the baseline). Refuses newer formats."""
-    data = _load_strings(path.read_text(encoding="utf-8-sig")) or {}
+    data = _load_strings(read_vault_text(path)) or {}
     return _split_marker(data, str(path))[1] if isinstance(data, dict) else BASELINE_FORMAT
 
 
@@ -110,7 +121,7 @@ class Vault:
         self._raw: dict = {}
         if path is not None and path.exists():
             try:
-                data = _load_strings(path.read_text(encoding="utf-8-sig")) or {}
+                data = _load_strings(read_vault_text(path)) or {}
             except yaml.YAMLError as exc:
                 raise VeilkeepError(f"{path} is not valid YAML ({exc})") from None
             if not isinstance(data, dict):
@@ -169,7 +180,11 @@ class Vault:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(self.path.parent, 0o700)
         body = yaml.safe_dump(self._raw, sort_keys=True, allow_unicode=True) if self._raw else ""
-        atomic_write(self.path, HEADER + f"{FORMAT_KEY}: {writing_format()}\n" + body, mode=0o600)
+        text = HEADER + f"{FORMAT_KEY}: {writing_format()}\n" + body
+        if encryption.is_encrypted(self.path):
+            encryption.encrypt_to_file(self.path, text)
+        else:
+            atomic_write(self.path, text, mode=0o600)
 
     def _patterns(self):
         # Longest values first, so "Robin Example" wins over "Robin".

@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Optional vault encryption (`pip install 'veilkeep[encrypt]'`, which adds `pyrage` and `keyring`): `veilkeep init --encrypt-vault` stores the vault as `tokens.yaml.age` (age, ASCII-armored) with its key in the OS keychain, one entry per vault folder, and prints the key once to save in a password manager. `--identity-file FILE` imports the key on another device (checked against the vault first); `--decrypt-vault` turns it off. The MCP tools, `check`, `migrate` and the commit guard read and write the encrypted vault transparently; `doctor` reports whether encryption is on and whether this device can open the vault. Plaintext stays the default and existing vaults load exactly as before. Threat model in `docs/security.md`.
 - `veilkeep doctor`: checks the server binaries apps will start, the configured folders and data format, file permissions (on Windows it says they can't be verified and checks the vault's location), and for every installed app whether Veilkeep is registered with a command that exists. Each failed check prints a fix; exit code 1 if any check fails. Read-only.
 - `veilkeep disconnect <app>|--all [--dry-run]`: removes Veilkeep's entry, and the pre-rename `persona` entry when it runs `persona-mcp`, from an app's config (or `claude mcp remove` for Claude Code). Other servers and settings are kept, and the previous file is saved as `.bak`.
 - `veilkeep --version`.

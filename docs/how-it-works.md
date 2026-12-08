@@ -133,6 +133,11 @@ Placeholder names are `UPPER_SNAKE_CASE` and named by role. Edit the file direct
 change a value (for example after a move); everything that uses the placeholder
 follows. Values shorter than 3 characters aren't tokenized automatically.
 
+Optionally the vault is encrypted on disk as `vault/tokens.yaml.age` instead (an ASCII-armored
+[age](https://age-encryption.org) file, same YAML inside), with the key in the OS keychain. When
+that file exists Veilkeep reads and writes it transparently; to edit a value by hand, turn
+encryption off, edit, and turn it on again. See [setup](setup.md#encrypting-the-vault-optional).
+
 ### Access log: `state/access.jsonl`
 
 ```json

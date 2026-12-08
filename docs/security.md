@@ -26,9 +26,10 @@ facts, even without names.
 - **New names the app doesn't flag.** Only names in the vault are replaced automatically.
   If an app saves a new name without passing it in `new_names`, it stays in the file
   until you notice it. Review saves now and then.
-- **The vault is plaintext.** Anyone or anything with access to your user account on a
-  device that syncs it can read it. Disk encryption, `600` permissions and syncing it to
-  fewer devices reduce the exposure; they don't remove it.
+- **The vault is plaintext by default.** Anyone or anything with access to your user account
+  on a device that syncs it can read it. Disk encryption, `600` permissions, syncing it to
+  fewer devices and [vault encryption](#vault-encryption-optional) reduce the exposure; they
+  don't remove it.
 - **Windows file permissions.** On macOS and Linux Veilkeep creates the vault, outbox, access
   log and config file owner-only (`600`) and their folders `700`, with no moment where they
   are more open (files are created with their final mode, not changed afterwards). See
@@ -43,6 +44,39 @@ facts, even without names.
 - **Vendor retention.** Whatever an app reads is subject to its vendor's data policy.
   Connect personal-mode apps only to accounts whose terms you accept, and keep personal
   topics out of work accounts your employer administers.
+
+## Vault encryption (optional)
+
+`veilkeep init --encrypt-vault` (needs the `veilkeep[encrypt]` extra) stores the vault as
+`tokens.yaml.age`, encrypted with [age](https://age-encryption.org) (X25519, via `pyrage`), and
+keeps the key in the OS keychain (via `keyring`), one entry per vault folder. Setup is in
+[setup](setup.md#encrypting-the-vault-optional).
+
+What it protects:
+
+- **Copies of the vault at rest outside your logged-in session**: a stolen or lost disk without
+  full-disk encryption, a copy left on a USB stick or an old machine.
+- **Sync providers and relays**: what Syncthing (or any cloud folder) stores or forwards is
+  ciphertext; a peer or provider without the key learns only the file size.
+- **Backups**: Time Machine, cloud backups and Syncthing versions of `tokens.yaml.age` are
+  ciphertext (older plaintext versions made before you turned it on are not; remove them).
+- **Casual file access**: a tool or app that reads files in the vault folder without asking the
+  keychain sees ciphertext.
+
+What it does not protect:
+
+- **A compromised logged-in session.** Malware or an AI app with shell access running as you can
+  ask the keychain for the key (macOS may prompt; Linux Secret Service and Windows Credential
+  Manager usually don't) or run `veilkeep` itself. Encryption at rest is not a sandbox.
+- **Decrypted values in memory.** The MCP server, `check` and the guard decrypt the vault into
+  memory to tokenize and fill; anything that can read that process's memory or a crash dump can
+  read the values. Filled text still goes to the clipboard or the outbox in plaintext.
+- **What AI vendors see.** Encryption changes nothing about the context around placeholders,
+  what you type in a chat, or vendor retention (see above).
+- **The key itself.** Whoever has the printed key and a copy of the vault can read it; losing
+  every copy of the key loses the vault. Store it in a password manager.
+- **Topic files.** Only the vault is encrypted; `core.md` and topics stay plaintext (they hold
+  placeholders, not names, but see "Facts that identify you in combination").
 
 ## Windows
 
@@ -61,12 +95,13 @@ does not set or read Windows ACLs. What that means in practice:
   lock out backup or sync tools, and can't be tested reliably across Windows editions and
   languages). If you need more, remove inherited access yourself, for example
   `icacls "%USERPROFILE%\veilkeep\vault" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`.
-- **Same as everywhere else.** The vault is plaintext: turn on BitLocker (or device encryption),
+- **Same as everywhere else.** The vault is plaintext unless you encrypt it: turn on BitLocker (or device encryption),
   and keep it out of OneDrive and other cloud folders.
 
 ## Recommendations
 
 1. Turn on full-disk encryption (FileVault, LUKS, BitLocker) on every device that syncs the vault.
+   If the vault goes through a sync provider or into backups, consider `veilkeep init --encrypt-vault` too.
 2. Connect work tools with `--work`.
 3. Run `veilkeep check` weekly, or after editing files by hand.
 4. Turn off apps' own memory features for personal topics, so facts live in one place.
@@ -75,7 +110,7 @@ does not set or read Windows ACLs. What that means in practice:
 ## Guarding a repo with a CI check
 
 `python -m veilkeep.guard --all --strict --vault-file FILE` checks every tracked file (binary
-files included) for real vault values, a committed `tokens.yaml` and Syncthing conflict files,
+files included) for real vault values, a committed `tokens.yaml` (or `tokens.yaml.age`) and Syncthing conflict files,
 and exits non-zero on any of them. `templates/github/veilkeep-guard.yml` is a ready-made GitHub
 Actions workflow: copy it to `.github/workflows/` in a repo that must never hold real names,
 and store the content of your `tokens.yaml` as the repository secret `VEILKEEP_VAULT` (without

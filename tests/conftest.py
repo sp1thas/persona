@@ -18,6 +18,38 @@ def isolated_env(monkeypatch, tmp_path):
     monkeypatch.setenv(config.ENV_CONFIG, str(tmp_path / "config.toml"))
 
 
+@pytest.fixture(autouse=True)
+def fake_keyring():
+    """Never touch the real OS keychain: every test gets an empty in-memory one (when keyring is installed)."""
+    try:
+        import keyring
+        import keyring.backend
+    except ImportError:
+        yield None
+        return
+
+    class MemoryKeyring(keyring.backend.KeyringBackend):
+        priority = 1  # type: ignore[assignment]
+
+        def __init__(self):
+            super().__init__()
+            self.entries: dict[tuple[str, str], str] = {}
+
+        def get_password(self, service, username):
+            return self.entries.get((service, username))
+
+        def set_password(self, service, username, password):
+            self.entries[(service, username)] = password
+
+        def delete_password(self, service, username):
+            self.entries.pop((service, username), None)
+
+    # Not restored afterwards on purpose: looking up the previous backend would load the real one.
+    backend = MemoryKeyring()
+    keyring.set_keyring(backend)
+    yield backend
+
+
 @pytest.fixture
 def paths(tmp_path) -> config.Paths:
     """A copy of the example persona outside any git repo."""
