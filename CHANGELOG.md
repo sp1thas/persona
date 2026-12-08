@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- `veilkeep init` without folders asks for them in a terminal, with defaults `~/veilkeep/data` and `~/veilkeep/vault`; pressing Enter at every question completes the setup. Without a terminal, or with `--yes` / `-y`, it uses the defaults without asking. Once folders are configured, re-running asks nothing. The existing checks (separate folders, outside any git repository) still apply.
 - Data format version marker: topic front-matter and `tokens.yaml` carry `format: 2`, added on every write. Files without it load as format 2, so existing data needs no action. Files in a newer format are refused with a clear "upgrade veilkeep" message by the MCP tools, `check`, `migrate` and the leak guard; older ones point to `veilkeep migrate`. `migrate` is now a framework of ordered steps (format N to N+1) with a backup first; the first-layout conversion is step 1 to 2. Documented in `docs/format.md`.
 - Tokenisation edge-case tests (overlaps, values under the minimum length, Unicode, regex-special characters) and a benchmark corpus (`tests/data/tokenisation_corpus.yaml`) whose score is printed in the CI run summary.
 - Candidate detection: `remember` and `correct` refuse a fact that still holds an untokenised name, email, phone number or IBAN, list the candidates and save nothing until the app tokenises them (`new_names`) or confirms them as written (`keep`).
@@ -36,6 +37,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `persona check` no longer reports false "readable by other users" problems on Windows.
 
 ### Changed
+- One local folder is the default setup; Syncthing is optional. `init` and `check` no longer flag folders outside Syncthing; `init` mentions syncing once, as a tip.
 - Topic front-matter is written in block style (one key per line) instead of `{description: …, private: true}`.
 - Renamed the project from persona to **Veilkeep**: Python package `veilkeep`, commands `veilkeep` and `veilkeep-mcp`, environment variables `VEILKEEP_*`, default folders `~/.config/veilkeep` and `~/.local/state/veilkeep`, and the MCP server name `veilkeep`. The MCP tool names (`read_persona`, `remember`, `correct`, `write_for_real`) are unchanged.
 - Existing installs keep working for one release: the `persona` and `persona-mcp` commands (with a deprecation note), the `PERSONA_*` variables and the old default folders are still honoured, and `veilkeep connect <app>` replaces the old `persona` registration. They will be removed in a later release.

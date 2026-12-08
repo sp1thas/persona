@@ -1,8 +1,9 @@
 """Resolve where personal data lives.
 
 Precedence (most specific wins): explicit arguments > environment variables >
-config file. There is deliberately no default data dir: if nothing is set we
-fail rather than silently create a profile somewhere unexpected.
+config file. There is deliberately no default data dir here: if nothing is set we
+fail rather than silently create a profile somewhere unexpected. Only `veilkeep init`
+offers defaults (~/veilkeep/data and ~/veilkeep/vault), and saves what was chosen.
 """
 
 from __future__ import annotations
@@ -132,7 +133,7 @@ def resolve(
     if data is None:
         raise ConfigError(
             f"No data dir configured. Pass --data-dir, set {ENV_DATA}, "
-            f"or run `veilkeep config set --data-dir PATH` (writes {cfg_path})."
+            f"or run `veilkeep init` (writes {cfg_path})."
         )
 
     paths = Paths(data_dir=data, vault_dir=vault, state_dir=state, config_file=cfg_path)

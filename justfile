@@ -9,7 +9,7 @@ setup:
     git config core.hooksPath .githooks
     chmod +x .githooks/pre-commit
     @echo "Installed: $(command -v veilkeep) and $(command -v veilkeep-mcp)"
-    @echo "Next: veilkeep init --data-dir <path> --vault-dir <path>"
+    @echo "Next: veilkeep init"
 
 # Run the test suite
 test:
