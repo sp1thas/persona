@@ -11,6 +11,7 @@ Front-matter is optional; two keys are used:
 
 from __future__ import annotations
 
+import difflib
 import os
 import re
 import secrets
@@ -22,7 +23,7 @@ from pathlib import Path
 import yaml
 from filelock import FileLock, Timeout
 
-FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
+FRONT_MATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
 CORE = "core"
 TO_REVIEW = "To review"
 DEFAULT_SECTION = "Notes"
@@ -66,10 +67,15 @@ class Topic:
 
 
 def parse(text: str) -> tuple[dict, str]:
+    # Files edited on Windows may have CRLF line endings and a BOM; normalise before matching.
+    text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     match = FRONT_MATTER.match(text)
     if not match:
         return {}, text
-    meta = yaml.safe_load(match.group(1)) or {}
+    try:
+        meta = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError as exc:
+        raise VeilkeepError(f"front-matter is not valid YAML ({exc})") from None
     if not isinstance(meta, dict):
         raise VeilkeepError("front-matter must be a mapping")
     return meta, text[match.end():]
@@ -200,11 +206,14 @@ def add_fact(body: str, section: str, text: str) -> str:
 
 def replace_fact(body: str, old: str, new: str) -> str:
     """Replace (or, with an empty `new`, remove) the bullet matching `old` exactly, in any section."""
-    lines = body.split("\n")
-    target = f"- {old.strip()}"
-    matches = [i for i, line in enumerate(lines) if line.rstrip() == target]
+    lines = body.replace("\r\n", "\n").split("\n")
+    target = f"- {' '.join(old.split())}"
+    matches = [i for i, line in enumerate(lines) if " ".join(line.split()) == target]
     if not matches:
-        raise VeilkeepError(f"no saved fact matches {old!r} exactly; read the topic and copy the line")
+        bullets = [line[2:].strip() for line in lines if line.startswith("- ")]
+        close = difflib.get_close_matches(" ".join(old.split()), bullets, n=1, cutoff=0.6)
+        hint = f" Did you mean {close[0]!r}?" if close else " Read the topic and copy the line exactly."
+        raise VeilkeepError(f"no saved fact matches {old!r}.{hint}")
     if len(matches) > 1:
         raise VeilkeepError(f"{old!r} appears more than once; remove the duplicate by hand")
     if new.strip():

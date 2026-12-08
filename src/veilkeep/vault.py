@@ -26,6 +26,21 @@ MIN_VALUE_LEN = 3
 HEADER = "# veilkeep vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.\n"
 
 
+class _StringLoader(yaml.SafeLoader):
+    """YAML loader where every scalar stays a string.
+
+    Plain `yaml.safe_load` turns `no` into False and `0301234` into an octal int, silently
+    changing a stored value. Here they stay `no` and `0301234`.
+    """
+
+
+_StringLoader.yaml_implicit_resolvers = {}
+
+
+def _load_strings(text: str):
+    return yaml.load(text, Loader=_StringLoader)  # noqa: S506 (a SafeLoader subclass)
+
+
 def _norm(value: str) -> str:
     return " ".join(str(value).split()).casefold()
 
@@ -48,13 +63,25 @@ class Vault:
         self.values: dict[str, str] = {}
         self._raw: dict = {}
         if path is not None and path.exists():
-            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            try:
+                data = _load_strings(path.read_text(encoding="utf-8-sig")) or {}
+            except yaml.YAMLError as exc:
+                raise VeilkeepError(f"{path} is not valid YAML ({exc})") from None
             if not isinstance(data, dict):
                 raise VeilkeepError(f"{path} must be a mapping of TOKEN -> value")
             self._raw = data
             for name, entry in data.items():
-                value = entry.get("value", "") if isinstance(entry, dict) else entry
-                self.values[str(name)] = str(value)
+                if isinstance(entry, dict):
+                    if str(entry.get("work", "")).strip().lower() in {"true", "yes", "on"}:
+                        entry["work"] = True  # the one boolean in the format
+                    elif "work" in entry:
+                        entry["work"] = False
+                    value = entry.get("value", "")
+                else:
+                    # Plain strings are the normal case; anything else is kept as before (its text
+                    # form) so an existing vault never stops loading.
+                    value = entry if isinstance(entry, str) else str(entry)
+                self.values[str(name)] = value
 
     @property
     def configured(self) -> bool:
