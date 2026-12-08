@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Release pipeline for the beta: releases need a GitHub-verified signed tag, pass `pip-audit`, ship a CycloneDX SBOM with provenance attestations, take their notes from this changelog and are marked as pre-releases when they are one. Upgrade guide in `docs/upgrading.md`.
 - Access log rotation: `access.jsonl` is rotated when it reaches `log_max_bytes` (config.toml, default 1 MB, `0` turns it off), keeping `log_keep` older copies (`access.jsonl.1` … , default 5). Rotation is locked across processes and never loses a line when a rename fails (Windows).
 - `veilkeep log [--tool T] [--since DATE] [--until DATE] [--mode personal|work] [--limit N] [--json]`: shows this device's access log, rotated copies included, filtered by tool, date and mode.
 - Change log and `veilkeep undo [TOPIC] [--list] [--force]`: every change made on a device by `remember`, `correct`, `check --fix`, `migrate`, `review` and `undo` is appended to `state/changes.jsonl` (per device, owner-only, never synced) with the topic file before and after. `undo` restores a topic to its exact previous state, walking further back when repeated, and refuses when the file changed since unless forced.
