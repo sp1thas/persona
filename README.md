@@ -103,6 +103,7 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 | `veilkeep migrate` | Upgrade data files to the current format (backup kept) |
 | `veilkeep export DEST [--with-vault]` | Copy every topic, tokenised as stored, to a new folder or `.zip`; the vault only with `--with-vault` (warns) |
 | `veilkeep undo [TOPIC] [--list] [--force]` | Put a topic back to its state before the last change made on this device |
+| `veilkeep log [--tool T] [--since DATE] [--until DATE] [--mode M] [--limit N] [--json]` | Show this device's access log (every MCP tool call), filtered; rotated files included |
 | `veilkeep review [accept\|reject] [N ...] [--all]` | List, accept or reject saves waiting in `To review` (with `review_saves = true` in `config.toml`) |
 
 ## The five tools apps get

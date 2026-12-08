@@ -15,7 +15,7 @@ facts, even without names.
 | A work app probing the vault for private names | In work mode only `work: true` vault entries are visible: private values are not matched, error messages are identical for private and non-existent tokens, and work apps can't add names |
 | Filled text lingering in the clipboard | Cleared after 60 seconds unless you copied something else (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`) |
 | A model switching itself to personal mode | The mode is set in the app's config by `veilkeep connect`, not by anything the model says |
-| Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device; `state/changes.jsonl` records every change to a topic, which `veilkeep undo` can revert |
+| Not knowing what was read or written | `state/access.jsonl` logs every tool call on each device (rotated by size, see `veilkeep log`); `state/changes.jsonl` records every change to a topic, which `veilkeep undo` can revert |
 | Personal data committed to this repo | Data folders can't be inside a git repo; the pre-commit hook blocks real vault values and fails closed when a vault is configured but unreadable. `git commit --no-verify` skips a local hook, so also run the CI check below |
 | Half-written files spreading through sync | Every write goes to a temp file first, then is renamed |
 
@@ -114,7 +114,7 @@ does not set or read Windows ACLs. What that means in practice:
 2. Connect work tools with `--work`.
 3. Run `veilkeep check` weekly, or after editing files by hand.
 4. Turn off apps' own memory features for personal topics, so facts live in one place.
-5. Look at `state/access.jsonl` occasionally.
+5. Look at the access log occasionally: `veilkeep log` (for example `veilkeep log --mode work --since 2026-11-01`).
 
 ## Guarding a repo with a CI check
 

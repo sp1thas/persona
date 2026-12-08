@@ -23,8 +23,8 @@ The code lives in `src/veilkeep/`:
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
 | `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
 | `config.py` | Folder resolution and safety checks |
-| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`, `--version` |
-| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py`, `export.py`, `history.py` (`undo`), `review.py` | One file per CLI command |
+| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`, `log`, `--version` |
+| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py`, `export.py`, `history.py` (`undo`), `review.py`, `accesslog.py` (`log`, log rotation) | One file per CLI command |
 | `guard.py` | Leak guard: pre-commit hook for this repo, `--all` mode for CI |
 
 ## Data flows
@@ -133,6 +133,8 @@ data_dir = "/Users/me/sync/veilkeep/data"
 vault_dir = "/Users/me/sync/veilkeep/vault"
 state_dir = "/Users/me/.local/state/veilkeep"   # optional, this is the default
 review_saves = true                              # optional: queue saves from apps for `veilkeep review`
+log_max_bytes = 1000000                          # optional: rotate access.jsonl at this size (0: never)
+log_keep = 5                                     # optional: rotated access logs kept (access.jsonl.1 … .5)
 ```
 
 Environment variables `VEILKEEP_DATA_DIR`, `VEILKEEP_VAULT_DIR`, `VEILKEEP_STATE_DIR` and
@@ -188,6 +190,17 @@ encryption off, edit, and turn it on again. See [setup](setup.md#encrypting-the-
 {"ts": "2026-11-09T10:21:44", "mode": "work", "tool": "read_persona", "topic": "career"}
 {"ts": "2026-11-09T10:22:05", "mode": "work", "tool": "search", "topic": null, "terms": 2, "total": 3, "offset": 0, "returned": 3, "topics": ["career"]}
 ```
+
+When the file reaches `log_max_bytes` (default 1 MB; `0` turns rotation off) it becomes
+`access.jsonl.1`, older copies move up to `.2`, `.3` and so on, and copies past `log_keep`
+(default 5; `0` keeps none) are deleted. Rotation takes its own lock, so apps writing at the same
+time rotate once; if a rename fails (on Windows a file another process has open can't be renamed)
+the line is still appended and rotation is retried on the next call.
+
+`veilkeep log` shows the log, rotated copies included, oldest first, the most recent 50 entries by
+default: `--tool remember` (repeat or comma-separate for several), `--since 2026-11-01`,
+`--until 2026-11-09` (a date means the whole day; `YYYY-MM-DDTHH:MM` is also accepted), `--mode
+work`, `--limit N` (`0`: all) and `--json` for the raw lines.
 
 ### Change log: `state/changes.jsonl`
 
