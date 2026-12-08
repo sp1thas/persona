@@ -100,10 +100,12 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         the result; tell the user where it is."""
         p = paths()
         try:
-            result = api.write_for_real(p, text, to, name)
+            result = api.write_for_real(p, text, to, name, work=work)
         except VeilkeepError as exc:
+            log(p, "write_for_real", to=to, chars=len(text), error=str(exc))
             return f"Not written: {exc}"
-        log(p, "write_for_real", to=to, filled=result["filled"])
+        destination = "clipboard" if to == "clipboard" else result["written_to"]
+        log(p, "write_for_real", to=to, destination=destination, chars=result["chars"], filled=result["filled"])
         message = f"Done: the text with real names is in {result['written_to']}."
         if result["unknown"]:
             message += f" These placeholders have no saved value and were left as-is: {', '.join(result['unknown'])}."

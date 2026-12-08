@@ -2,6 +2,7 @@
 
     PARTNER: Robin Example
     BANK_MAIN: {value: Example Bank, note: day-to-day bank}   # long form also accepted
+    OFFICE_CITY: {value: Springfield, work: true}             # work apps may fill this one
 
 Writes swap known real values for {{TOKENS}} automatically (`tokenize`). Values only
 leave this module through `fill`, whose output goes to the clipboard or a file,
@@ -58,6 +59,11 @@ class Vault:
     @property
     def configured(self) -> bool:
         return self.path is not None
+
+    def work_allowed(self, name: str) -> bool:
+        """True when the vault entry is marked `work: true`, i.e. fine to fill for a work app."""
+        entry = self._raw.get(name)
+        return isinstance(entry, dict) and entry.get("work") is True
 
     def match(self, value: str) -> str | None:
         wanted = _norm(value)

@@ -50,6 +50,12 @@ Syncthing's file versioning is the undo.
 puts the result in the clipboard or `state/outbox/` (`600` permissions). The app only
 gets the location back.
 
+In work mode (`veilkeep-mcp --work`) only tokens marked `work: true` in `tokens.yaml` are filled
+(`OFFICE_CITY: {value: Springfield, work: true}`); any other known token makes the call fail, so a
+work app can't pull private values into the clipboard. The clipboard is cleared after 60 seconds
+if it still holds the filled text (`VEILKEEP_CLIPBOARD_CLEAR_SECONDS`, `0` disables). Every call is
+logged to `access.jsonl` with the text size and destination, never the text.
+
 ## File formats
 
 ### Config: `~/.config/veilkeep/config.toml` (per device)
