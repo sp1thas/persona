@@ -18,7 +18,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-from veilkeep import detect, store
+from veilkeep import config, detect, store
 from veilkeep.config import Paths
 from veilkeep.store import CORE, Topic, VeilkeepError
 from veilkeep.vault import Vault, _fold, token_name, tokens_in
@@ -96,7 +96,7 @@ def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
         lines.append(f"- {t.name} ({len(t.facts())} facts){detail}")
     review = sum(len(t.section_facts(store.TO_REVIEW)) for t in topics if _visible(t, work))
     if review:
-        lines += ["", f"{review} fact(s) are waiting in 'To review' sections."]
+        lines += ["", f"{review} fact(s) are waiting in 'To review' sections for the user to accept (`veilkeep review`)."]
     return "\n".join(lines)
 
 
@@ -205,6 +205,7 @@ def search(
             "next_offset": end if end < len(hits) else None}
 
 
+REVIEW_SETTING = "review_saves"  # config.toml: queue saves from apps for review
 MAX_FACT = 2000
 MAX_NEW_NAMES = 20
 MAX_NAME_VALUE = 200
@@ -276,8 +277,12 @@ def remember(
     *,
     work: bool = False,
 ) -> dict:
-    """Save a fact. Known real names become tokens automatically; new ones go to the vault."""
-    with store.write_lock(paths.state_dir):
+    """Save a fact. Known real names become tokens automatically; new ones go to the vault.
+
+    With `review_saves = true` in config.toml the fact waits in the topic's "To review" section
+    (under "### <section>") until the user accepts it with `veilkeep review`.
+    """
+    with store.write_lock(paths.state_dir), store.recording(paths.state_dir, "remember"):
         if not fact.strip():
             raise VeilkeepError("empty fact")
         _limit("the fact", fact)
@@ -294,12 +299,17 @@ def remember(
         _check_tokens(vault, text)
         _confirm(text, keep)
 
-        target.body = store.add_fact(target.body, section.strip() or store.DEFAULT_SECTION, text)
+        wanted = section.strip() or store.DEFAULT_SECTION
+        pending = config.flag(paths, REVIEW_SETTING)
+        if pending:
+            target.body = store.add_review_fact(target.body, wanted, text)
+        else:
+            target.body = store.add_fact(target.body, wanted, text)
         if added:
             vault.save()
         store.save(target)
-        return {"topic": name, "section": section.strip() or store.DEFAULT_SECTION, "saved": text,
-                "new_names": added, "new_topic": not exists}
+        return {"topic": name, "section": wanted, "saved": text,
+                "new_names": added, "new_topic": not exists, "pending_review": pending}
 
 
 def correct(
@@ -312,8 +322,8 @@ def correct(
     *,
     work: bool = False,
 ) -> dict:
-    """Replace a saved fact, or remove it when `new` is empty."""
-    with store.write_lock(paths.state_dir):
+    """Replace a saved fact, or remove (forget) it when `new` is empty."""
+    with store.write_lock(paths.state_dir), store.recording(paths.state_dir, "correct"):
         _limit("old", old)
         _limit("new", new)
         name = store.topic_name(topic or CORE)

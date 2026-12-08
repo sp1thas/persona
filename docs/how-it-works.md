@@ -10,7 +10,7 @@
    │
    ├─ data/   core.md, topics/*.md       facts with {{PLACEHOLDERS}} only
    ├─ vault/  tokens.yaml                 {{PLACEHOLDER}} → real value
-   └─ state/  access.jsonl, outbox/       per device, not synced
+   └─ state/  access.jsonl, changes.jsonl, outbox/   per device, not synced
 ```
 
 The code lives in `src/veilkeep/`:
@@ -23,8 +23,8 @@ The code lives in `src/veilkeep/`:
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
 | `vault.py` | Tokenize (real → placeholder), fill (placeholder → real), find leaks |
 | `config.py` | Folder resolution and safety checks |
-| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `--version` |
-| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py` | One file per CLI command |
+| `cli.py` | `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`, `export`, `undo`, `review`, `--version` |
+| `connect.py` (also `disconnect`), `check.py`, `doctor.py`, `migrate.py`, `scaffold.py`, `export.py`, `history.py` (`undo`), `review.py` | One file per CLI command |
 | `guard.py` | Leak guard: pre-commit hook for this repo, `--all` mode for CI |
 
 ## Data flows
@@ -67,8 +67,33 @@ the topics that matched, never the query.
 4. Appends it as a bullet under the section (default `## Notes`), creating the topic or
    section if needed, and refusing exact duplicates.
 
-There's no approval step: the app reports what it saved, you review in your editor, and
-Syncthing's file versioning is the undo.
+By default there's no approval step: the app reports what it saved and you review in your
+editor. Two optional safety nets:
+
+- **Review queue.** With `review_saves = true` in `config.toml`, facts saved by apps wait in the
+  topic's `## To review` section, under a `### <section>` heading for the section the app chose,
+  and the app is told the fact is queued. `veilkeep review` lists them with numbers;
+  `veilkeep review accept 1 3` moves facts to their section (re-tokenised with the current
+  vault), `veilkeep review reject 2` deletes them, `--all` does every one. Bullets you put in
+  `## To review` by hand go to `## Notes` when accepted. Queued facts went through the same
+  tokenising and candidate checks as any save.
+- **Change log and undo.** Every change made on a device by `remember`, `correct`,
+  `check --fix`, `migrate`, `review` and `undo` is appended to `state/changes.jsonl` (see below).
+  `veilkeep undo [topic]` puts the topic (default: the most recently changed one) back to its
+  exact text before the last change not yet undone; running it again walks further back.
+  `veilkeep undo --list` shows what can be undone. If the file changed since (edited by hand or
+  synced from another device), undo refuses unless `--force`; the overwritten text stays in the
+  log. Undoing the creation of a topic removes its file. Syncthing's file versioning remains a
+  second, cross-device undo.
+
+**Forgetting.** There is no separate tool: an app forgets a fact with `correct(topic, old)` and
+an empty `new`. From the command line, delete the line in your editor or `veilkeep undo` a save.
+
+**Exporting.** `veilkeep export DEST` copies `core.md` and every topic, tokenised exactly as
+stored, to a new folder (or to a `.zip` archive when `DEST` ends in `.zip`), owner-only. The
+vault is left out unless you pass `--with-vault`, which prints a warning: the export then holds
+every real value in plaintext. Exports are refused inside a git repository, this code repo and
+the data or vault folders.
 
 **Interviewing.** The server offers one MCP prompt, `interview(topic?)`. It returns
 instructions, not data: the app should read what is already saved, ask the user a few
@@ -106,6 +131,7 @@ migrate` upgrades older ones.
 data_dir = "/Users/me/sync/veilkeep/data"
 vault_dir = "/Users/me/sync/veilkeep/vault"
 state_dir = "/Users/me/.local/state/veilkeep"   # optional, this is the default
+review_saves = true                              # optional: queue saves from apps for `veilkeep review`
 ```
 
 Environment variables `VEILKEEP_DATA_DIR`, `VEILKEEP_VAULT_DIR`, `VEILKEEP_STATE_DIR` and
@@ -157,6 +183,18 @@ follows. Values shorter than 3 characters aren't tokenized automatically.
 {"ts": "2026-11-09T10:22:05", "mode": "work", "tool": "search", "topic": null, "terms": 2, "total": 3, "offset": 0, "returned": 3, "topics": ["career"]}
 ```
 
+### Change log: `state/changes.jsonl`
+
+One JSON line per change on this device, appended and never rewritten (`600`):
+
+```json
+{"id": "3f2a9c1b7d4e", "ts": "2026-11-09T10:25:12", "device": "laptop", "source": "remember", "topic": "career", "before": "---\nformat: 2\n…", "after": "---\nformat: 2\n…"}
+```
+
+`before` and `after` are the whole topic file (tokenised, as stored; `null` when the file did not
+exist). An `undo` line also has `undoes` with the id it reverted. The log grows with every change
+and isn't rotated, since undo needs it; delete it to start over (you lose the undo history).
+
 ## Design choices
 
 | Choice | Why |
@@ -164,7 +202,7 @@ follows. Values shorter than 3 characters aren't tokenized automatically.
 | MCP tools (plus one optional prompt), stdio only | Every MCP app supports tools; the `interview` prompt is a convenience for apps that show prompts; nothing listens on the network |
 | Usage rules in the server's instructions and tool descriptions | No per-app instruction files to install or keep in sync |
 | Tokenizing in the server, not the model | Known names are caught every time, whatever the app does |
-| Save first, review later | Fewer interruptions; files are plain text and versioned by Syncthing |
+| Save first, review later (queue optional) | Fewer interruptions by default; `review_saves` for people who want to approve saves; `undo` and Syncthing versioning for mistakes |
 | Two access levels (personal, work) | Covers the real need without a policy file |
 | Config and files re-read on every call | Changes from other devices apply immediately |
 | Temp file + rename for every write | Syncthing never syncs a half-written file |
