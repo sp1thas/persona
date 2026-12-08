@@ -6,7 +6,7 @@
  app (Claude Code, Desktop, Cursor, …)
    │  MCP over stdio: veilkeep-mcp [--work]
    ▼
- veilkeep-mcp ── read_persona · remember · correct · write_for_real
+ veilkeep-mcp ── read_persona · search · remember · correct · write_for_real
    │
    ├─ data/   core.md, topics/*.md       facts with {{PLACEHOLDERS}} only
    ├─ vault/  tokens.yaml                 {{PLACEHOLDER}} → real value
@@ -17,7 +17,7 @@ The code lives in `src/veilkeep/`:
 
 | File | Responsibility |
 |---|---|
-| `api.py` | The four operations: read, remember, correct, write_for_real |
+| `api.py` | The five operations: read, search, remember, correct, write_for_real |
 | `server.py` | `veilkeep-mcp`: exposes the operations as MCP tools, logs every call, offers the `interview` prompt |
 | `interview.py` | The text of the `interview` prompt, built from the topic templates |
 | `store.py` | Topic files: front-matter, sections, add or replace bullets, atomic writes |
@@ -29,9 +29,26 @@ The code lives in `src/veilkeep/`:
 
 ## Data flows
 
-**Reading.** `read_persona()` returns `core.md` plus the list of topics with their
-descriptions and fact counts. `read_persona(topic)` returns one topic. In work mode,
-private topics are left out of the list and refused when asked for.
+**Reading.** `read_persona()` returns `core.md` plus the list of topics with a one-line
+summary (the front-matter `description`, or the topic's section names when it has none, cut at
+200 characters) and fact counts. `read_persona(topic)` returns one topic. A topic (or `core.md`)
+longer than 12,000 characters is cut at a line boundary, with a note saying how many facts were
+left out and telling the app to use `search`. In work mode, private topics are left out of the
+list and refused when asked for.
+
+**Searching.** `search(query, topic?, limit?, offset?)` returns facts that match the query's
+words, best first, each with its topic and section. Matching is plain word matching on the
+same folded text as tokenising (case, accents and final sigma ignored), no embeddings: a whole
+word counts 3, a word prefix 1 (`garden` finds `gardening`), a word in the topic or section name
+adds 1, and facts that contain every word rank first. Known real names in the query are first
+replaced by their placeholders, so `Robin` finds facts about `{{PARTNER}}`; work apps use only
+`work: true` vault entries for this, so a search can't reveal which private value is behind a
+token. Results come in pages: `limit` (default 10, at most 50) and `offset`; the reply says the
+next offset when there are more. A fact longer than 300 characters is shown as a snippet around
+the first match, and one page never holds more than 6,000 characters of snippets. In work mode
+private topics are never searched, and `topic=` naming a private topic gets the same answer as
+a topic that doesn't exist. The access log records the number of words, matches, the offset and
+the topics that matched, never the query.
 
 **Saving.** `remember(topic, fact, section?, new_names?)`:
 1. Stores any `new_names` in the vault (refusing to reuse a placeholder for a different value).
@@ -62,7 +79,7 @@ questions at a time topic by topic (the outline comes from the bundled templates
 tokenising and checks as any other fact. Building the prompt reads no config or personal files.
 The work server offers it too, restricted to non-private templates; its text says that work
 apps can't add `new_names`, and asking it for a private topic returns a short refusal. It is a
-prompt rather than a fifth tool, so the tool list stays at four.
+prompt rather than a sixth tool, so the tool list stays at five.
 
 **Correcting.** `correct(topic, old, new)` finds the bullet that matches `old` exactly
 (after tokenizing it) and replaces it, or removes it if `new` is empty.
@@ -137,6 +154,7 @@ follows. Values shorter than 3 characters aren't tokenized automatically.
 
 ```json
 {"ts": "2026-11-09T10:21:44", "mode": "work", "tool": "read_persona", "topic": "career"}
+{"ts": "2026-11-09T10:22:05", "mode": "work", "tool": "search", "topic": null, "terms": 2, "total": 3, "offset": 0, "returned": 3, "topics": ["career"]}
 ```
 
 ## Design choices

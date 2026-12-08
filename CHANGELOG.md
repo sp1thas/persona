@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- `search` MCP tool (the fifth tool): ranked snippets of the facts matching some words, with an optional `topic`, paged with `limit` (default 10, at most 50) and `offset`. Plain word matching, case- and accent-insensitive like tokenising; real names in the query match their placeholders (work apps: `work: true` entries only). One page holds at most 6,000 characters, and long facts are shown as a 300-character snippet around the match. Work apps never search private topics, and a private `topic=` is answered like a missing one. Every call is logged without the query.
+- Size caps for `read_persona`: a topic (or `core.md`) over 12,000 characters is cut at a line boundary with a note telling the app to use `search`. The overview shows a one-line summary per topic (its `description`, or its section names when it has none, at most 200 characters).
 - `veilkeep doctor`: checks the server binaries apps will start, the configured folders and data format, file permissions (on Windows it says they can't be verified and checks the vault's location), and for every installed app whether Veilkeep is registered with a command that exists. Each failed check prints a fix; exit code 1 if any check fails. Read-only.
 - `veilkeep disconnect <app>|--all [--dry-run]`: removes Veilkeep's entry, and the pre-rename `persona` entry when it runs `persona-mcp`, from an app's config (or `claude mcp remove` for Claude Code). Other servers and settings are kept, and the previous file is saved as `.bak`.
 - `veilkeep --version`.
