@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Documentation
+- `docs/integrations/pennyloom.md`: a spec (not implemented) for Pennyloom reading household facts from Veilkeep over MCP. Optional and off by default on both sides, read-only (`read_persona` and `search` for allow-listed topics only), personal server only, placeholders kept as placeholders, with the data flow, logging, failure modes, versioning assumptions and open questions. The implementation is tracked in sp1thas/pennyloom#99. The docs site gets an Integrations section (the sync script now also copies `docs/integrations/`), and `tests/test_integration_specs.py` fails if a tool or parameter the spec names is renamed.
 - The honest limits page now says where matching falls short: inflected forms, nicknames, unstored details, short values and common-word values.
 
 ### Changed
