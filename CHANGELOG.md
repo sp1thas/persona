@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Accent-insensitive, case-folded matching (Unicode NFKD): Greek accents, capitals and final sigma, and composed or decomposed forms, are found and replaced. Whole-word boundaries are unchanged; no stemming.
 - Tests for `cli`, `connect` (JSON and TOML edits, `.bak`, pre-rename entries, Claude Code registration), topic-file edge cases, work-mode `correct` and `write_for_real` through the server, and a real stdio round trip for the personal server. CI reports coverage (floor 80%) in the run summary.
 - MIT licence and package metadata (authors, keywords, classifiers, project URLs).
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.
