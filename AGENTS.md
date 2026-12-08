@@ -6,7 +6,7 @@ copied or committed here.
 
 ## Layout
 
-- `src/veilkeep/api.py`: the four operations (read, remember, correct, write_for_real)
+- `src/veilkeep/api.py`: the five operations (read, search, remember, correct, write_for_real)
 - `src/veilkeep/server.py`: `veilkeep-mcp`, mcp SDK 2.x `MCPServer`; usage rules live in `INSTRUCTIONS` and the tool descriptions
 - `src/veilkeep/interview.py`: the `interview` MCP prompt, built from the bundled topic templates
 - `src/veilkeep/cli.py`: `veilkeep init | connect | disconnect | check | doctor | serve | migrate`, one module per command (`connect.py` also holds `disconnect`)
@@ -36,7 +36,7 @@ copied or committed here.
 
 ## Rules
 
-- Keep it small: four MCP tools (`interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`. Prefer improving these over adding new ones.
+- Keep it small: five MCP tools (`read_persona`, `remember`, `correct`, `write_for_real`, `search`; `interview` is an MCP prompt, not a tool); CLI commands `init`, `connect`, `disconnect`, `check`, `doctor`, `serve`, `migrate`. Prefer improving these over adding new ones. Forgetting a fact is `correct` with an empty `new`, not a separate tool; export, undo, the change log and the review queue are CLI commands, not MCP tools.
 - Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`
   and `migrate`), so tokenizing always happens. Read-modify-write cycles run inside
   `store.write_lock` so concurrent apps cannot lose updates. The vault is written only by `Vault.save`.

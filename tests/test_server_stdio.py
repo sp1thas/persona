@@ -52,7 +52,7 @@ def test_personal_round_trip_over_stdio(paths):
         return tools, overview, family, saved, again, changed, written
 
     tools, overview, family, saved, again, changed, written = run(paths, steps)
-    assert tools == ["correct", "read_persona", "remember", "write_for_real"]
+    assert tools == ["correct", "read_persona", "remember", "search", "write_for_real"]
     assert "{{PARTNER}}" in family and "family" in overview  # personal mode sees private topics
     assert saved.startswith("Saved to career") and "{{MENTOR}} reviews my plans" in again
     assert changed.startswith("Updated in career")

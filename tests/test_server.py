@@ -14,9 +14,9 @@ def build(paths, work=False):
     return server.build(work=work, overrides=overrides)
 
 
-def test_four_tools():
+def test_five_tools():
     tools = asyncio.run(server.build().list_tools())
-    assert sorted(t.name for t in tools) == ["correct", "read_persona", "remember", "write_for_real"]
+    assert sorted(t.name for t in tools) == ["correct", "read_persona", "remember", "search", "write_for_real"]
     remember = next(t for t in tools if t.name == "remember")
     assert "new_names" in remember.description
 

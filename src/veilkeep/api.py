@@ -1,4 +1,6 @@
-"""The four operations agents use. The MCP server and tests call these directly.
+"""The five operations agents use (read, search, remember, correct, write_for_real).
+
+The MCP server and tests call these directly.
 
 `work=True` is the mode for work tools (`veilkeep-mcp --work`): private topics are
 invisible and can't be written to.
@@ -36,8 +38,42 @@ def _visible(topic: Topic, work: bool) -> bool:
     return not (work and topic.private)
 
 
+# Size caps, so one huge topic can't flood an app's context. Text past a cap is cut at a line
+# boundary and a note tells the app to use search() for the rest.
+MAX_READ_CHARS = 12_000   # one topic, or the core part of the overview
+MAX_SUMMARY_CHARS = 200   # one topic's summary line in the overview
+
+
+def _cap(text: str, limit: int, name: str) -> str:
+    if len(text) <= limit:
+        return text
+    lines, used = [], 0
+    for line in text.split("\n"):
+        if used + len(line) + 1 > limit:
+            break
+        lines.append(line)
+        used += len(line) + 1
+    shown = "\n".join(lines).rstrip()
+    total = sum(1 for line in text.split("\n") if line.startswith("- "))
+    kept = sum(1 for line in lines if line.startswith("- "))
+    return (
+        f"{shown}\n\n[Truncated: {name!r} is {len(text)} characters with {total} facts; showing the first "
+        f"{kept}. Use search(query=..., topic={name!r}) to find specific facts.]"
+    )
+
+
+def _summary(topic: Topic) -> str:
+    """One line for the overview: the front-matter description, or the section names when there is none."""
+    if topic.description:
+        text = " ".join(topic.description.split())
+    else:
+        sections = [line[3:].strip() for line in topic.body.split("\n") if line.startswith("## ")]
+        text = ("sections: " + ", ".join(sections)) if sections else ""
+    return text if len(text) <= MAX_SUMMARY_CHARS else text[: MAX_SUMMARY_CHARS - 1].rstrip() + "…"
+
+
 def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
-    """No topic: the overview (core + topic list). With a topic: its full text."""
+    """No topic: the overview (core + topic list). With a topic: its text, capped at MAX_READ_CHARS."""
     if topic:
         name = store.topic_name(topic)
         if name not in store.topic_names(paths.data_dir):
@@ -46,20 +82,127 @@ def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
         if not _visible(found, work):
             # Same answer as a topic that doesn't exist, so a work app can't probe for private topics.
             return f"There is no topic {name!r}. Call read_persona() without a topic to see the list."
-        return found.body.strip()
+        return _cap(found.body.strip(), MAX_READ_CHARS, name)
 
     topics = store.load_all(paths.data_dir, public_only=work)
     core = next((t for t in topics if t.name == CORE), None)
-    lines = [core.body.strip() if core else "# Core\n\n(empty)", "", "## Topics (read_persona(topic=...))", ""]
+    core_text = _cap(core.body.strip(), MAX_READ_CHARS, CORE) if core else "# Core\n\n(empty)"
+    lines = [core_text, "", "## Topics (read_persona(topic=...), or search(query=...) for specific facts)", ""]
     for t in topics:
         if t.name == CORE or not _visible(t, work):
             continue
-        detail = f": {t.description}" if t.description else ""
+        summary = _summary(t)
+        detail = f": {summary}" if summary else ""
         lines.append(f"- {t.name} ({len(t.facts())} facts){detail}")
     review = sum(len(t.section_facts(store.TO_REVIEW)) for t in topics if _visible(t, work))
     if review:
         lines += ["", f"{review} fact(s) are waiting in 'To review' sections."]
     return "\n".join(lines)
+
+
+MAX_QUERY = 500
+MAX_TERMS = 20
+DEFAULT_SEARCH_LIMIT = 10
+MAX_SEARCH_LIMIT = 50
+MAX_SNIPPET = 300         # characters of one fact shown in a result
+MAX_SEARCH_CHARS = 6_000  # all snippets of one page together
+WORD = re.compile(r"\w+")
+
+
+def _terms(text: str) -> list[str]:
+    seen: list[str] = []
+    for term in WORD.findall(_fold(text)[0]):
+        if term not in seen:
+            seen.append(term)
+    return seen
+
+
+def _score(terms: list[str], fact: str, context: str) -> int:
+    """Whole-word matches count 3, word-prefix matches 1, a match in the topic or section name 1.
+    Facts matching every term get a bonus, so the most complete matches come first."""
+    words = WORD.findall(_fold(fact)[0])
+    around = set(WORD.findall(_fold(context)[0]))
+    score = matched = 0
+    for term in terms:
+        if term in words:
+            score, matched = score + 3, matched + 1
+        elif any(w.startswith(term) for w in words):
+            score, matched = score + 1, matched + 1
+        if term in around:
+            score += 1
+    if not matched:
+        return 0
+    return score + (2 * len(terms) if matched == len(terms) and len(terms) > 1 else 0)
+
+
+def _snippet(fact: str, terms: list[str]) -> str:
+    if len(fact) <= MAX_SNIPPET:
+        return fact
+    folded, origin = _fold(fact)
+    first = min((m.start() for t in terms if (m := re.search(rf"\b{re.escape(t)}", folded))), default=0)
+    start = max(0, origin[first] - MAX_SNIPPET // 3) if first < len(origin) else 0
+    end = min(len(fact), start + MAX_SNIPPET)
+    start = max(0, end - MAX_SNIPPET)
+    return ("…" if start else "") + fact[start:end].strip() + ("…" if end < len(fact) else "")
+
+
+def search(
+    paths: Paths,
+    query: str,
+    topic: str = "",
+    limit: int = DEFAULT_SEARCH_LIMIT,
+    offset: int = 0,
+    *,
+    work: bool = False,
+) -> dict:
+    """Ranked facts matching the query's words (accent- and case-insensitive; no embeddings).
+
+    Known real names in the query are matched through their tokens, using the vault the caller may
+    use (work apps: `work: true` entries only). Private topics are never searched in work mode, and
+    an unknown or private `topic` gets the same answer. Results are paged (`limit`, `offset`) and
+    the snippets of one page never exceed MAX_SEARCH_CHARS together.
+    """
+    _limit("the query", query, MAX_QUERY)
+    if not isinstance(limit, int) or not isinstance(offset, int) or limit < 1 or offset < 0:
+        raise VeilkeepError("limit must be at least 1 and offset at least 0")
+    limit = min(limit, MAX_SEARCH_LIMIT)
+    tokenized, _ = _vault_for(paths, work).tokenize(" ".join(query.split()))
+    terms = _terms(tokenized)[:MAX_TERMS]
+    if not terms:
+        raise VeilkeepError("empty query: pass one or more words to look for")
+
+    if topic:
+        name = store.topic_name(topic)
+        found = store.load(paths.data_dir, name) if name in store.topic_names(paths.data_dir) else None
+        if found is None or not _visible(found, work):
+            raise VeilkeepError(f"there is no topic {name!r}; call read_persona() to see the list")
+        topics = [found]
+    else:
+        topics = [t for t in store.load_all(paths.data_dir, public_only=work) if _visible(t, work)]
+
+    hits = []
+    for order, t in enumerate(topics):
+        section = ""
+        for line_no, line in enumerate(t.body.split("\n")):
+            if line.startswith("## "):
+                section = line[3:].strip()
+            elif line.startswith("- ") and (fact := line[2:].strip()):
+                score = _score(terms, fact, f"{t.name} {section}")
+                if score:
+                    hits.append((-score, order, line_no, t.name, section, fact))
+    hits.sort()
+
+    results: list[dict] = []
+    used = 0
+    for _neg, _order, _line, name, section, fact in hits[offset:offset + limit]:
+        snippet = _snippet(fact, terms)
+        if results and used + len(snippet) > MAX_SEARCH_CHARS:
+            break
+        used += len(snippet)
+        results.append({"topic": name, "section": section, "fact": snippet, "score": -_neg})
+    end = offset + len(results)
+    return {"terms": len(terms), "total": len(hits), "offset": offset, "results": results,
+            "next_offset": end if end < len(hits) else None}
 
 
 MAX_FACT = 2000

@@ -84,7 +84,7 @@ and with no vault available the guard can only warn (or fail under `--strict`).
 
 ## What work mode guarantees, and what it doesn't
 
-Guaranteed (tested over a real stdio round trip with the work server): through any of the four
+Guaranteed (tested over a real stdio round trip with the work server): through any of the five
 tools, a work app cannot read, list, probe for, change or fill private topics and vault values.
 The work server is its own command, so the app's config has no personal-mode command to switch to,
 and it never holds private topics or non-`work` vault entries in memory after loading.

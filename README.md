@@ -101,11 +101,12 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 | `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
 | `veilkeep migrate` | Upgrade data files to the current format (backup kept) |
 
-## The four tools apps get
+## The five tools apps get
 
 | Tool | Does |
 |---|---|
-| `read_persona(topic?)` | The overview and topic list, or one topic |
+| `read_persona(topic?)` | The overview and topic list with one-line summaries, or one topic (very large topics are cut off with a pointer to `search`) |
+| `search(query, topic?, limit?, offset?)` | Ranked snippets of the facts that match some words (case- and accent-insensitive word matching), paged and size-capped |
 | `remember(topic, fact, section?, new_names?)` | Save a fact; names are tokenized automatically |
 | `correct(topic, old, new?)` | Update a fact, or delete it with an empty `new` |
 | `write_for_real(text, to?)` | Fill placeholders with real values into the clipboard or a file |
@@ -118,7 +119,7 @@ argument `topic`), which apps show in their prompt or slash-command menu (in Cla
 the topic templates, and to save each answer with `remember`, using role-based placeholders
 and `new_names` for real names, so everything is tokenised by the normal API. Work apps
 (`--work`) get a version limited to public topics. It is a prompt, not a tool: apps still get
-exactly the four tools above.
+exactly the five tools above.
 
 ## Documentation
 
