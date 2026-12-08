@@ -10,7 +10,7 @@ Requirements: Python 3.11 or newer, [uv](https://docs.astral.sh/uv/) and [just](
 git clone https://github.com/sp1thas/veilkeep
 cd veilkeep
 just setup      # editable install and the pre-commit guard
-just test       # pytest
+just test       # pytest (includes the tokenisation benchmark; add cases to tests/data/tokenisation_corpus.yaml)
 ```
 
 `just demo` and `just inspect` run against the fake persona in `examples/`.

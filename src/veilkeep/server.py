@@ -36,7 +36,9 @@ money, preferences. Use it whenever knowing the user would make your answer bett
 PLACEHOLDER_RULES = (
     "Known real names are replaced with their {{TOKENS}} automatically. For a person, place or "
     "identifier that has no token yet, write a role-based token in the text (e.g. {{SISTER}}, "
-    "{{CITY_SISTER}}) and pass new_names={'SISTER': '<real value>'}."
+    "{{CITY_SISTER}}) and pass new_names={'SISTER': '<real value>'}. Names, emails, phone numbers "
+    "and IBANs left in the text are not saved: the reply lists them; tokenise the personal ones, "
+    "and pass keep=['<value>'] for anything that is not personal."
 )
 
 
@@ -73,10 +75,14 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         '{{CITY_SISTER}}". Use an existing topic when one fits (see read_persona); a new topic name '
         'creates it. section is optional (an existing "## Section" of that topic). ' + PLACEHOLDER_RULES
     ))
-    def remember(topic: str, fact: str, section: str = "", new_names: dict[str, str] | None = None) -> str:
+    def remember(topic: str, fact: str, section: str = "", new_names: dict[str, str] | None = None,
+                 keep: list[str] | None = None) -> str:
         p = paths()
         try:
-            result = api.remember(p, topic, fact, section, new_names, work=work)
+            result = api.remember(p, topic, fact, section, new_names, keep, work=work)
+        except api.Unconfirmed as exc:
+            log(p, "remember", topic=topic, unconfirmed=[c.kind for c in exc.candidates])
+            return f"Not saved: {exc}"
         except VeilkeepError as exc:
             log(p, "remember", topic=topic, error=str(exc))
             return f"Not saved: {exc}"
@@ -88,10 +94,14 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         'Replace a saved fact, or delete it by leaving new empty. old must be the saved line '
         'exactly as read_persona shows it (without the leading "- "). ' + PLACEHOLDER_RULES
     ))
-    def correct(topic: str, old: str, new: str = "", new_names: dict[str, str] | None = None) -> str:
+    def correct(topic: str, old: str, new: str = "", new_names: dict[str, str] | None = None,
+                keep: list[str] | None = None) -> str:
         p = paths()
         try:
-            result = api.correct(p, topic, old, new, new_names, work=work)
+            result = api.correct(p, topic, old, new, new_names, keep, work=work)
+        except api.Unconfirmed as exc:
+            log(p, "correct", topic=topic, unconfirmed=[c.kind for c in exc.candidates])
+            return f"Not changed: {exc}"
         except VeilkeepError as exc:
             log(p, "correct", topic=topic, error=str(exc))
             return f"Not changed: {exc}"

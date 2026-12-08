@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - Data format version marker: topic front-matter and `tokens.yaml` carry `format: 2`, added on every write. Files without it load as format 2, so existing data needs no action. Files in a newer format are refused with a clear "upgrade veilkeep" message by the MCP tools, `check`, `migrate` and the leak guard; older ones point to `veilkeep migrate`. `migrate` is now a framework of ordered steps (format N to N+1) with a backup first; the first-layout conversion is step 1 to 2. Documented in `docs/format.md`.
+- Tokenisation edge-case tests (overlaps, values under the minimum length, Unicode, regex-special characters) and a benchmark corpus (`tests/data/tokenisation_corpus.yaml`) whose score is printed in the CI run summary.
+- Candidate detection: `remember` and `correct` refuse a fact that still holds an untokenised name, email, phone number or IBAN, list the candidates and save nothing until the app tokenises them (`new_names`) or confirms them as written (`keep`).
+- Accent-insensitive, case-folded matching (Unicode NFKD): Greek accents, capitals and final sigma, and composed or decomposed forms, are found and replaced. Whole-word boundaries are unchanged; no stemming.
 - Tests for `cli`, `connect` (JSON and TOML edits, `.bak`, pre-rename entries, Claude Code registration), topic-file edge cases, work-mode `correct` and `write_for_real` through the server, and a real stdio round trip for the personal server. CI reports coverage (floor 80%) in the run summary.
 - MIT licence and package metadata (authors, keywords, classifiers, project URLs).
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.
