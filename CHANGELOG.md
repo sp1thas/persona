@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Documentation and landing site at https://sp1thas.github.io/veilkeep/ (Astro Starlight in `site/`, deployed to GitHub Pages from `main`). The pages are generated from `docs/` and the README at build time, so those stay the single source. Linked from the README and the package's `Documentation` URL.
+
 ## [0.9.0b1] - 2026-12-08
 
 First beta. Upgrading from 0.1 or persona: see docs/upgrading.md.
