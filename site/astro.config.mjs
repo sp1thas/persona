@@ -27,6 +27,7 @@ export default defineConfig({
             { label: 'How it works', slug: 'how-it-works' },
             { label: 'Data format', slug: 'format' },
             { label: 'Security and privacy', slug: 'security' },
+            { label: 'Honest limits', slug: 'limits' },
           ],
         },
       ],
