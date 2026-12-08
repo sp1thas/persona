@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Documentation
+- The honest limits page now says where matching falls short: inflected forms, nicknames, unstored details, short values and common-word values.
+
 ### Changed
 - Releases no longer depend on PyPI: the GitHub release (package files, SBOM, attestations) is created from the build, and the PyPI job runs only when the `PUBLISH_PYPI` repository variable is `true`. Install docs say how to install from GitHub until the package is on PyPI.
 
