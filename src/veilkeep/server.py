@@ -13,10 +13,12 @@ import json
 import os
 import sys
 from datetime import datetime
+from typing import Annotated
 
 from mcp.server.mcpserver import MCPServer
+from pydantic import Field
 
-from veilkeep import api, config, store
+from veilkeep import api, config, interview, store
 from veilkeep.store import VeilkeepError
 
 INSTRUCTIONS = """\
@@ -125,6 +127,17 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         if result["unknown"]:
             message += f" These placeholders have no saved value and were left as-is: {', '.join(result['unknown'])}."
         return message
+
+    @mcp.prompt(name="interview", title="Interview me", description=(
+        "A guided interview that fills the topics: the app asks questions topic by topic and saves "
+        "each answer with remember" + (" (public topics only in work apps)." if work else
+                                       ", with placeholders and new_names for real names.")
+    ))
+    def interview_prompt(
+        topic: Annotated[str, Field(description="Interview about this topic only (e.g. family). Empty: all topics.")] = "",
+    ) -> str:
+        # Built from the bundled templates only: reads no personal data, so nothing to log.
+        return interview.text(topic, work=work)
 
     return mcp
 

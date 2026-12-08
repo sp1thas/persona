@@ -74,7 +74,7 @@ connecting.
 | "Remember that my sister Maria moved to Lyon" | Saved as `{{SISTER}} moved to {{CITY_SISTER}}`; Maria and Lyon go to the vault; the app tells you what it saved |
 | "Actually she moved to Paris" | The fact is corrected |
 | "Write my sister a birthday message" | Written with `{{SISTER}}`; the real name is filled in on your machine and put in your clipboard |
-| "Interview me to fill in my persona" | The app asks you questions and saves the answers |
+| Pick the **interview** prompt (or say "Interview me to fill in my persona") | The app asks you questions topic by topic and saves each answer through `remember`, tokenised |
 
 Review or tidy anything by opening the folder in any editor (Obsidian works well). Now
 and then, run:
@@ -104,6 +104,16 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 | `remember(topic, fact, section?, new_names?)` | Save a fact; names are tokenized automatically |
 | `correct(topic, old, new?)` | Update a fact, or delete it with an empty `new` |
 | `write_for_real(text, to?)` | Fill placeholders with real values into the clipboard or a file |
+
+### The interview prompt
+
+New topics start empty. The server also offers one MCP **prompt**, `interview` (optional
+argument `topic`), which apps show in their prompt or slash-command menu (in Claude Code:
+`/mcp__veilkeep__interview`). It tells the app to ask you questions topic by topic, based on
+the topic templates, and to save each answer with `remember`, using role-based placeholders
+and `new_names` for real names, so everything is tokenised by the normal API. Work apps
+(`--work`) get a version limited to public topics. It is a prompt, not a tool: apps still get
+exactly the four tools above.
 
 ## Documentation
 
