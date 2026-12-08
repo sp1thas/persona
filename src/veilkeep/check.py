@@ -65,7 +65,7 @@ def conflicts(paths: Paths) -> list[Path]:
 def check(paths: Paths, *, fix: bool = False) -> dict:
     if not fix:
         return _check(paths, fix=False)
-    with store.write_lock(paths.state_dir):  # --fix rewrites topic files
+    with store.write_lock(paths.state_dir), store.recording(paths.state_dir, "check --fix"):  # --fix rewrites topic files
         return _check(paths, fix=True)
 
 
@@ -113,7 +113,7 @@ def _check(paths: Paths, *, fix: bool) -> dict:
             problems.append(f"{name}: tokens missing from the vault: {', '.join(sorted(unknown))}.")
         review = len(topic.section_facts(store.TO_REVIEW))
         if review:
-            notes.append(f"{name}: {review} fact(s) in 'To review'; move or delete them in your editor.")
+            notes.append(f"{name}: {review} fact(s) in 'To review'; run `veilkeep review` to accept or reject them.")
         if not topic.facts():
             notes.append(f"{name}: empty.")
 

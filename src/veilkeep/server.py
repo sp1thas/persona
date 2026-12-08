@@ -30,7 +30,8 @@ money, preferences. Use it whenever knowing the user would make your answer bett
 - Text uses placeholders like {{PARTNER}} for real people, places and identifiers. Keep
   them exactly as they are. Never guess, ask for or repeat the real values.
 - When the user tells you something lasting about themselves, save it with remember()
-  and tell them in one line what you saved. Use correct() when something changed.
+  and tell them in one line what you saved. Use correct() when something changed, and
+  correct() with an empty new to forget a fact the user wants gone.
 - For anything addressed to real people (a message, an email, a form), write it with the
   placeholders and call write_for_real(). You won't see the filled-in text.
 - Don't use your own built-in memory for personal facts; use Veilkeep.
@@ -121,12 +122,15 @@ def build(*, work: bool = False, overrides: dict | None = None) -> MCPServer:
         except VeilkeepError as exc:
             log(p, "remember", topic=topic, error=str(exc))
             return f"Not saved: {exc}"
-        log(p, "remember", topic=result["topic"], new_names=result["new_names"])
+        log(p, "remember", topic=result["topic"], new_names=result["new_names"], pending_review=result["pending_review"])
         where = f"{result['topic']} › {result['section']}" + (" (new topic)" if result["new_topic"] else "")
+        if result["pending_review"]:
+            return (f"Queued for the user's review (goes to {where} once they accept it with `veilkeep review`): "
+                    f"{result['saved']}")
         return f"Saved to {where}: {result['saved']}"
 
     @mcp.tool(description=(
-        'Replace a saved fact, or delete it by leaving new empty. old must be the saved line '
+        'Replace a saved fact, or delete (forget) it by leaving new empty. old must be the saved line '
         'exactly as read_persona shows it (without the leading "- "). ' + PLACEHOLDER_RULES
     ))
     def correct(topic: str, old: str, new: str = "", new_names: dict[str, str] | None = None,

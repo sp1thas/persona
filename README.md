@@ -100,6 +100,9 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 | `veilkeep --version` | Print the version |
 | `veilkeep serve [--work]` | Run the MCP server (`veilkeep-mcp` does the same) |
 | `veilkeep migrate` | Upgrade data files to the current format (backup kept) |
+| `veilkeep export DEST [--with-vault]` | Copy every topic, tokenised as stored, to a new folder or `.zip`; the vault only with `--with-vault` (warns) |
+| `veilkeep undo [TOPIC] [--list] [--force]` | Put a topic back to its state before the last change made on this device |
+| `veilkeep review [accept\|reject] [N ...] [--all]` | List, accept or reject saves waiting in `To review` (with `review_saves = true` in `config.toml`) |
 
 ## The five tools apps get
 
@@ -108,7 +111,7 @@ sync conflicts (if you use Syncthing), and facts waiting in "To review" sections
 | `read_persona(topic?)` | The overview and topic list with one-line summaries, or one topic (very large topics are cut off with a pointer to `search`) |
 | `search(query, topic?, limit?, offset?)` | Ranked snippets of the facts that match some words (case- and accent-insensitive word matching), paged and size-capped |
 | `remember(topic, fact, section?, new_names?)` | Save a fact; names are tokenized automatically |
-| `correct(topic, old, new?)` | Update a fact, or delete it with an empty `new` |
+| `correct(topic, old, new?)` | Update a fact, or forget (delete) it with an empty `new` |
 | `write_for_real(text, to?)` | Fill placeholders with real values into the clipboard or a file |
 
 ### The interview prompt
