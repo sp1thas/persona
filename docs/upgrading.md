@@ -50,7 +50,8 @@ converted by hand. Do these steps once per device.
 - **Topic front-matter** is written one key per line, with the `format` marker first.
 - **New commands:** `doctor`, `disconnect`, `export`, `undo`, `review`, `log`, and
   `--version`. `init` asks for folders (with defaults) when run without them.
-- **Opt-in features** that are off unless you turn them on: the review queue
+- **Opt-in features** that are off unless you turn them on: vault encryption
+  (`uv tool install 'veilkeep[encrypt]'`, then `veilkeep init --encrypt-vault`), the review queue
   (`review_saves = true` in `config.toml`) and access-log rotation settings
   (`log_max_bytes`, `log_keep`; rotation at 1 MB is on by default).
 - **Per-device change log:** `state/changes.jsonl` records each change so `veilkeep undo`
