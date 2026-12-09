@@ -1,0 +1,2 @@
+clients:
+  cursor: {modules: [core, work]}

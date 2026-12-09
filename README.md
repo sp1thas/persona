@@ -144,7 +144,8 @@ The full documentation is published at **<https://sp1thas.github.io/veilkeep/>**
 
 - [docs/setup.md](docs/setup.md): setup in detail, optional Syncthing, each app, another device, troubleshooting
 - [docs/how-it-works.md](docs/how-it-works.md): design, data flows and file formats
-- [docs/format.md](docs/format.md): data format versions and migrations
+- [docs/format.md](docs/format.md): the on-disk format of topics, vault, config and state, its versions and migrations
+- [docs/compatibility.md](docs/compatibility.md): the compatibility promise: what stays stable from 1.0 (your files, the MCP tools) and what doesn't
 - [docs/what-the-vendor-sees.md](docs/what-the-vendor-sees.md): what you type, what is stored and what the AI vendor receives, side by side
 - [docs/security.md](docs/security.md): what is protected and what isn't
 - [docs/comparison.md](docs/comparison.md): how Veilkeep compares with other memory tools for AI apps (as of 2026-12, with sources)
