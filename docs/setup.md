@@ -63,6 +63,11 @@ Also:
   vault, keep versions only on trusted devices (they're plaintext).
 - `init` adds a `.stignore` (skips temp files and `.DS_Store`) and
   `.metadata_never_index` (keeps Spotlight out) to both folders.
+- Veilkeep makes topic files, the vault and their folders owner-only (`600` files, `700`
+  folders). Syncthing carries these permission bits to your other devices, so the copies there
+  are owner-only too. That is intended. Syncthing has a per-folder **Ignore Permissions**
+  option (Advanced tab); leave it off, which is the default, so the permissions sync. If a
+  device already holds looser copies, run `veilkeep check --fix` there.
 
 ## 3. Connect apps
 
@@ -241,6 +246,7 @@ it changes nothing itself.
 | A topic reads as "no topic" in one app but exists | That app is in work mode and the topic is `private: true`. Remove `private: true`, or reconnect the app without `--work` |
 | `check` lists `sync-conflict` files | Syncthing saw the same file changed on two devices. Merge the copy into the original, then delete it |
 | Old-format files found, or `uses the older data format` | Run `veilkeep migrate` |
+| `check`: `… can be read by other users`, or `doctor`: `data permissions` | Files from before owner-only permissions: run `veilkeep check --fix` |
 | `the vault is encrypted, but age support is not installed` | Install the extra: `uv tool install 'veilkeep[encrypt]'` |
 | `this device's keychain has no key for it` | Import the key: `veilkeep init --encrypt-vault --identity-file FILE` |
 | `uses data format N, but this version of veilkeep only understands formats up to …` | Another device runs a newer Veilkeep: upgrade this one (`uv tool upgrade veilkeep`) |

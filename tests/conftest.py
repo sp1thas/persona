@@ -57,6 +57,11 @@ def paths(tmp_path) -> config.Paths:
     shutil.copytree(EXAMPLES / "vault", tmp_path / "vault")
     os.chmod(tmp_path / "vault", 0o700)
     os.chmod(tmp_path / "vault" / "tokens.yaml", 0o600)
+    # Owner-only, as `veilkeep init` creates them (git checkouts are 0644/0755).
+    for folder in (tmp_path / "data", tmp_path / "data" / "topics"):
+        os.chmod(folder, 0o700)
+    for topic in (tmp_path / "data").rglob("*.md"):
+        os.chmod(topic, 0o600)
     return config.resolve(
         data_dir=str(tmp_path / "data"),
         vault_dir=str(tmp_path / "vault"),

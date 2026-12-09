@@ -77,6 +77,11 @@ private: true
   templates. Placeholders inside them don't count as used.
 - **Encoding.** UTF-8. A leading byte-order mark and Windows (CRLF) line endings are accepted
   on read.
+- **Permissions.** Topic files are written owner-only (`0600`), and the data folder and
+  `topics/` are owner-only (`0700`), on every save, not only when created. `veilkeep check`
+  reports anything looser and `veilkeep check --fix` tightens it; `veilkeep doctor` warns.
+  Not checked on Windows, which has no POSIX permission bits (see
+  [security](security.md#windows)).
 
 ## Placeholders
 

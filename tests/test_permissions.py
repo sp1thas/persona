@@ -2,11 +2,13 @@
 
 import asyncio
 import os
+import shutil
 import stat
+from pathlib import Path
 
 import pytest
 
-from veilkeep import api, config, server, store
+from veilkeep import api, check, config, doctor, history, migrate, scaffold, server, store
 from veilkeep.vault import Vault
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX permission bits")
@@ -87,3 +89,88 @@ def test_config_file_is_private(tmp_path):
     cfg = tmp_path / "conf" / "config.toml"
     config.write_config(cfg, data_dir=tmp_path / "data")
     assert mode(cfg) == 0o600
+
+
+FIXTURES = Path(__file__).resolve().parent / "data" / "format"
+
+
+def loosen(paths) -> None:
+    """Make the data folder and topic files group/world-readable, like files created before #93."""
+    os.chmod(paths.data_dir, 0o755)
+    os.chmod(paths.data_dir / "topics", 0o755)
+    for topic in paths.data_dir.rglob("*.md"):
+        os.chmod(topic, 0o644)
+
+
+def test_init_creates_data_folder_and_topics_owner_only(tmp_path):
+    paths = config.Paths(data_dir=tmp_path / "data", vault_dir=tmp_path / "vault", state_dir=tmp_path / "state", config_file=tmp_path / "config.toml")
+    scaffold.init(paths)
+    assert mode(paths.data_dir) == 0o700
+    assert mode(paths.data_dir / "topics") == 0o700
+    topics = list(paths.data_dir.rglob("*.md"))
+    assert topics and all(mode(t) == 0o600 for t in topics)
+    assert check.loose_data_permissions(paths) == []
+
+
+def test_init_tightens_an_existing_data_folder(tmp_path):
+    (tmp_path / "data").mkdir(mode=0o755)
+    os.chmod(tmp_path / "data", 0o755)
+    scaffold.init(config.Paths(data_dir=tmp_path / "data", vault_dir=None, state_dir=tmp_path / "state", config_file=tmp_path / "config.toml"))
+    assert mode(tmp_path / "data") == 0o700
+
+
+def test_new_and_rewritten_topics_are_owner_only(paths):
+    loosen(paths)
+    api.remember(paths, "brand-new-topic", "{{PARTNER}} likes chess")  # a new file
+    assert mode(store.topic_path(paths.data_dir, "brand-new-topic")) == 0o600
+    api.remember(paths, "family", "{{PARTNER}} likes tea")  # a rewritten one
+    assert mode(store.topic_path(paths.data_dir, "family")) == 0o600
+    history.undo(paths, "family")  # restore writes too
+    assert mode(store.topic_path(paths.data_dir, "family")) == 0o600
+
+
+def test_first_topic_creates_owner_only_folders(tmp_path):
+    data = tmp_path / "fresh"
+    topic = store.new_topic(data, "family", private=False)
+    store.save(topic)
+    assert mode(data) == 0o700
+    assert mode(data / "topics") == 0o700
+    assert mode(topic.path) == 0o600
+
+
+def test_check_reports_loose_data_and_fix_repairs_it(paths):
+    loosen(paths)
+    result = check.check(paths)
+    assert not result["ok"]
+    loose = [p for p in result["problems"] if "by other users" in p]
+    assert any(str(paths.data_dir) in p and "opened" in p for p in loose)
+    assert any("family.md" in p and "check --fix" in p for p in loose)
+
+    fixed = check.check(paths, fix=True)["fixed"]
+    assert any("owner-only" in f for f in fixed)
+    assert mode(paths.data_dir) == 0o700
+    assert mode(paths.data_dir / "topics") == 0o700
+    assert all(mode(t) == 0o600 for t in paths.data_dir.rglob("*.md"))
+    assert check.check(paths)["ok"]
+
+
+def test_doctor_warns_about_loose_data(paths):
+    loosen(paths)
+    findings = [f for f in doctor._permissions(paths) if f.label == "data permissions"]
+    assert len(findings) == 1 and findings[0].status == doctor.WARN
+    assert "check --fix" in findings[0].fix
+    check.check(paths, fix=True)
+    assert [f.status for f in doctor._permissions(paths)] == [doctor.OK]
+
+
+def test_migrate_leaves_data_and_backup_owner_only(tmp_path):
+    shutil.copytree(FIXTURES / "v1" / "data", tmp_path / "data")
+    os.chmod(tmp_path / "data", 0o755)
+    (tmp_path / "vault").mkdir(mode=0o700)
+    shutil.copyfile(FIXTURES / "v1" / "vault.yaml", tmp_path / "vault" / "tokens.yaml")
+    os.chmod(tmp_path / "vault" / "tokens.yaml", 0o600)
+    paths = config.Paths(data_dir=tmp_path / "data", vault_dir=tmp_path / "vault", state_dir=tmp_path / "state", config_file=tmp_path / "config.toml")
+    result = migrate.migrate(paths)
+    assert check.loose_data_permissions(paths) == []
+    backup = Path(result["backup"])
+    assert mode(backup) == 0o700 and mode(backup / "data") == 0o700

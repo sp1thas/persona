@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from importlib import resources
 from pathlib import Path
 
@@ -33,18 +32,18 @@ def init(paths: Paths, topics: list[str] | None = None) -> list[str]:
     if unknown:
         raise store.VeilkeepError(f"no template for {', '.join(unknown)}; available: {', '.join(topic_templates())}")
 
-    (data / "topics").mkdir(parents=True, exist_ok=True)
-    _write_new(data / "core.md", (TEMPLATES / "core.md").read_text(encoding="utf-8"), created)
+    store.ensure_data_dirs(data)  # owner-only (0o700), tightened if it already exists
+    _write_new(data / "core.md", (TEMPLATES / "core.md").read_text(encoding="utf-8"), created, store.FILE_MODE)
     _write_new(data / ".stignore", (TEMPLATES / "stignore").read_text(encoding="utf-8"), created)
     _write_new(data / NO_INDEX, "", created)
     # Don't add templates next to migrated data that already has topics, unless asked to.
     if topics is not None or not any((data / "topics").glob("*.md")):
         for name in wanted:
-            _write_new(store.topic_path(data, name), (TEMPLATES / "topics" / f"{name}.md").read_text(encoding="utf-8"), created)
+            _write_new(store.topic_path(data, name), (TEMPLATES / "topics" / f"{name}.md").read_text(encoding="utf-8"), created,
+                       store.FILE_MODE)
 
     if paths.vault_dir:
-        paths.vault_dir.mkdir(parents=True, exist_ok=True)
-        os.chmod(paths.vault_dir, 0o700)
+        store.ensure_private_dir(paths.vault_dir)
         assert paths.vault_file is not None  # vault_dir is set
         _write_new(paths.vault_file, "# veilkeep vault: TOKEN -> real value. Plaintext; never commit.\n{}\n", created, 0o600)
         _write_new(paths.vault_dir / ".stignore", (TEMPLATES / "stignore").read_text(encoding="utf-8"), created)

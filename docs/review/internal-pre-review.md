@@ -79,7 +79,11 @@ characters, common-word values, and the two work-mode leaks in
   (`tests/test_migrate_lock.py`), and `undo` no longer reverts migration changes.
 - [#93](https://github.com/sp1thas/veilkeep/issues/93): topic files and the data folder are
   created with the umask's permissions (usually readable by other local users), unlike the vault
-  and logs. Low; needs a decision because Syncthing syncs permission bits.
+  and logs. Low; needs a decision because Syncthing syncs permission bits. Fixed (decision:
+  owner-only): topic files are written `0600` and the data folder and `topics/` `0700` on every
+  save, by `init` and by `migrate`; `check` reports looser ones, `check --fix` tightens them and
+  `doctor` warns (`tests/test_permissions.py`). Syncthing carrying the owner-only bits to other
+  devices is intended (`docs/setup.md`). Not checked on Windows.
 
 ## Reviewed without findings
 
