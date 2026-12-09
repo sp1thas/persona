@@ -23,6 +23,7 @@ demo:
     cp -R examples/data "$dir/data"
     cp -R examples/vault "$dir/vault"
     chmod 700 "$dir/vault" && chmod 600 "$dir/vault/tokens.yaml"
+    chmod -R go-rwx "$dir/data"
     echo "export VEILKEEP_DATA_DIR=$dir/data VEILKEEP_VAULT_DIR=$dir/vault VEILKEEP_STATE_DIR=$dir/state"
     echo "veilkeep check"
 

@@ -185,6 +185,7 @@ def _migrate(paths: Paths) -> dict:
     backup = paths.state_dir / "backups" / f"v{version}-{stamp}"
     store.ensure_private_dir(backup)
     shutil.copytree(paths.data_dir, backup / "data")
+    os.chmod(backup / "data", store.DIR_MODE)  # copytree keeps the source's (maybe looser) mode
     vault_file = paths.vault_file
     if vault_file is not None and vault_file.exists() and vault_format(vault_file) < current:
         store.ensure_private_dir(backup / "vault")

@@ -73,7 +73,13 @@ def _permissions(paths: config.Paths) -> list[Finding]:
             findings.append(Finding(
                 FAIL, "permissions", f"{path} is {oct(_mode(path))[2:]}, others can read it", f"chmod {oct(mode)[2:]} '{path}'",
             ))
-    return findings or [Finding(OK, "permissions", "vault, config and state are owner-only")]
+    loose = check.loose_data_permissions(paths)
+    if loose:
+        shown = ", ".join(str(path) for path, _ in loose[:3]) + (f" and {len(loose) - 3} more" if len(loose) > 3 else "")
+        findings.append(Finding(
+            WARN, "data permissions", f"other users can read {shown}", "veilkeep check --fix  (makes them owner-only)",
+        ))
+    return findings or [Finding(OK, "permissions", "vault, config, state and data are owner-only")]
 
 
 def _encryption(paths: config.Paths) -> list[Finding]:

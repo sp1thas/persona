@@ -57,6 +57,20 @@ def windows_vault_notes(vault_dir: Path, environ: Mapping[str, str]) -> list[str
     return notes
 
 
+def loose_data_permissions(paths: Paths) -> list[tuple[Path, int]]:
+    """Data folders and topic files that other users can read: (path, the mode they should have).
+
+    Owner-only means 0o700 for folders and 0o600 for topic files (#93). Empty on Windows,
+    which has no POSIX permission bits.
+    """
+    if not POSIX_PERMISSIONS:
+        return []
+    data = paths.data_dir
+    wanted: list[tuple[Path, int]] = [(data, store.DIR_MODE), (data / "topics", store.DIR_MODE)]
+    wanted += [(store.topic_path(data, name), store.FILE_MODE) for name in store.topic_names(data)]
+    return [(path, mode) for path, mode in wanted if path.exists() and _mode(path) & 0o077]
+
+
 def conflicts(paths: Paths) -> list[Path]:
     roots = [paths.data_dir] + ([paths.vault_dir] if paths.vault_dir else [])
     return sorted(p for root in roots if root.exists() for p in root.rglob("*.sync-conflict-*"))
@@ -91,6 +105,14 @@ def _check(paths: Paths, *, fix: bool) -> dict:
                 problems.append(f"{paths.vault_dir} can be opened by other users: run chmod 700 on it.")
         else:
             notes += windows_vault_notes(paths.vault_dir, os.environ)
+
+    for path, mode in loose_data_permissions(paths):
+        if fix:
+            os.chmod(path, mode)
+            fixed.append(f"{path}: made owner-only ({oct(mode)[2:]})")
+        else:
+            kind = "opened" if path.is_dir() else "read"
+            problems.append(f"{path} can be {kind} by other users (run `veilkeep check --fix`).")
 
     for name in store.topic_names(paths.data_dir):
         try:

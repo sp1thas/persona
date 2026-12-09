@@ -147,3 +147,11 @@ def test_check_on_windows_reports_notes_instead_of_skipping(paths, monkeypatch):
     result = check.check(paths)
     assert result["ok"]  # location findings are notes, never a failure
     assert any(n.startswith("Windows: file permissions are not verified") for n in result["notes"])
+
+
+def test_data_permissions_are_not_checked_on_windows(paths, monkeypatch):
+    if check.POSIX_PERMISSIONS:
+        os.chmod(paths.data_dir, 0o755)
+    monkeypatch.setattr(check, "POSIX_PERMISSIONS", False)
+    assert check.loose_data_permissions(paths) == []
+    assert not [p for p in check.check(paths)["problems"] if "by other users" in p]

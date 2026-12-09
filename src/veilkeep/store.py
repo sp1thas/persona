@@ -32,6 +32,10 @@ CORE = "core"
 TO_REVIEW = "To review"
 DEFAULT_SECTION = "Notes"
 TMP_SUFFIX = ".veilkeep-tmp"
+# Topic files hold personal (if tokenised) text: owner-only, like the vault. Syncthing carries
+# these bits to other devices, which is intended (see docs/setup.md).
+FILE_MODE = 0o600
+DIR_MODE = 0o700
 
 
 class VeilkeepError(Exception):
@@ -244,8 +248,22 @@ def new_topic(data_dir: Path, name: str, private: bool) -> Topic:
 
 def ensure_private_dir(path: Path) -> None:
     """Create a directory that only the owner can open (0o700), tightening it if it exists."""
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    os.chmod(path, 0o700)  # mkdir's mode is masked by the umask and ignored for existing dirs
+    path.mkdir(parents=True, exist_ok=True, mode=DIR_MODE)
+    os.chmod(path, DIR_MODE)  # mkdir's mode is masked by the umask and ignored for existing dirs
+
+
+def ensure_data_dirs(data_dir: Path) -> None:
+    """The data folder and its topics/ folder, owner-only (0o700)."""
+    ensure_private_dir(data_dir)
+    ensure_private_dir(data_dir / "topics")
+
+
+def _write_topic(path: Path, text: str) -> None:
+    if not path.parent.exists():  # a new data or topics folder: owner-only from the start
+        for folder in reversed([path.parent, *path.parent.parents]):
+            if not folder.exists():
+                ensure_private_dir(folder)
+    atomic_write(path, text, mode=FILE_MODE)
 
 
 def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
@@ -336,7 +354,7 @@ def _current(path: Path) -> str | None:
 def save(topic: Topic) -> None:
     text = topic.render()
     before = _current(topic.path) if _RECORDING.get() else None
-    atomic_write(topic.path, text)
+    _write_topic(topic.path, text)
     _record(topic.name, before, text)
 
 
@@ -347,7 +365,7 @@ def restore(data_dir: Path, name: str, text: str | None, **extra) -> None:
     if text is None:
         path.unlink(missing_ok=True)
     else:
-        atomic_write(path, text)
+        _write_topic(path, text)
     _record(name, before, text, **extra)
 
 

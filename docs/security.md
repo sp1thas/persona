@@ -33,9 +33,12 @@ vendor still sees.
   on a device that syncs it can read it. Disk encryption, `600` permissions, syncing it to
   fewer devices and [vault encryption](#vault-encryption-optional) reduce the exposure; they
   don't remove it.
-- **Windows file permissions.** On macOS and Linux Veilkeep creates the vault, outbox, access
-  log and config file owner-only (`600`) and their folders `700`, with no moment where they
-  are more open (files are created with their final mode, not changed afterwards). See
+- **Windows file permissions.** On macOS and Linux Veilkeep creates the vault, topic files
+  (`core.md`, `topics/*.md`), outbox, access log and config file owner-only (`600`) and their
+  folders (vault, data, `topics/`, state, backups, outbox) `700`, with no moment where they are
+  more open (files are created with their final mode, not changed afterwards). Topic files
+  written by older versions keep their old mode until the next save: `veilkeep check` reports
+  them, `veilkeep check --fix` makes them owner-only, and `veilkeep doctor` warns. See
   [Windows](#windows) for what you get there instead.
 - **Apps with shell or file access** can read any file you can, including the vault.
   The instructions tell them not to; Claude Code's `permissions.deny` can block its Read
@@ -101,7 +104,8 @@ does not set or read Windows ACLs. What that means in practice:
   you, SYSTEM and administrators. Outside it (for example `C:\veilkeep` or a second drive), other
   accounts on the PC can often read them.
 - **What `veilkeep check` verifies on Windows.** It says explicitly that file permissions are
-  not verified, then checks the vault's location: it warns if the vault is outside your user
+  not verified (neither the vault's nor the topic files' and data folder's; `check --fix` and
+  `doctor` don't change or report them either), then checks the vault's location: it warns if the vault is outside your user
   profile, or inside OneDrive (which would upload the plaintext vault).
 - **What it does not do.** Veilkeep doesn't tighten ACLs (changing inheritance with `icacls` can
   lock out backup or sync tools, and can't be tested reliably across Windows editions and
