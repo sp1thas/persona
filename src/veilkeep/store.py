@@ -128,6 +128,14 @@ class Topic:
         return f"---\n{meta}---\n{self.body}"
 
 
+def yaml_position(exc: yaml.YAMLError) -> str:
+    """Where a YAML error is, without the text around it (PyYAML quotes the offending line,
+    which may hold a real name; these messages can reach apps and the access log)."""
+    mark = getattr(exc, "problem_mark", None)
+    problem = getattr(exc, "problem", None) or "syntax error"
+    return f"{problem} at line {mark.line + 1}, column {mark.column + 1}" if mark else problem
+
+
 def parse(text: str) -> tuple[dict, str]:
     # Files edited on Windows may have CRLF line endings and a BOM; normalise before matching.
     text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
@@ -137,7 +145,7 @@ def parse(text: str) -> tuple[dict, str]:
     try:
         meta = yaml.safe_load(match.group(1)) or {}
     except yaml.YAMLError as exc:
-        raise VeilkeepError(f"front-matter is not valid YAML ({exc})") from None
+        raise VeilkeepError(f"front-matter is not valid YAML ({yaml_position(exc)})") from None
     if not isinstance(meta, dict):
         raise VeilkeepError("front-matter must be a mapping")
     return meta, text[match.end():]
@@ -153,11 +161,21 @@ def clean_section(raw: str) -> str:
     return text or DEFAULT_SECTION
 
 
+# File names: far below every file system's limit, and none of the device names Windows reserves
+# (`con.md` would open the console there, not a file).
+MAX_TOPIC_NAME = 100
+WINDOWS_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
 def topic_name(raw: str) -> str:
     """Normalize what an agent passes ("Family", "side projects") to a file name."""
     name = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
     if not name:
         raise VeilkeepError(f"invalid topic name {raw!r}")
+    if len(name) > MAX_TOPIC_NAME:
+        raise VeilkeepError(f"topic name too long ({len(name)} characters, the limit is {MAX_TOPIC_NAME})")
+    if name in WINDOWS_RESERVED:
+        raise VeilkeepError(f"{name!r} can't be a topic name (it is a reserved file name on Windows)")
     return name
 
 
@@ -177,24 +195,44 @@ def topic_names(data_dir: Path) -> list[str]:
     return names
 
 
-def load(data_dir: Path, name: str) -> Topic:
+def _read(data_dir: Path, name: str) -> tuple[Topic, object]:
+    """A topic as parsed, plus its raw format marker (not yet checked)."""
     path = topic_path(data_dir, name)
     if not path.exists():
         raise VeilkeepError(f"unknown topic {name!r}")
     meta, body = parse(path.read_text(encoding="utf-8"))
-    require_current(file_format(meta.pop(FORMAT_KEY, None), str(path)), str(path))
-    return Topic(name=name, path=path, meta=meta, body=body)
+    raw_format = meta.pop(FORMAT_KEY, None)
+    return Topic(name=name, path=path, meta=meta, body=body), raw_format
+
+
+def _checked(topic: Topic, raw_format: object) -> Topic:
+    require_current(file_format(raw_format, str(topic.path)), str(topic.path))
+    return topic
+
+
+def load(data_dir: Path, name: str) -> Topic:
+    return _checked(*_read(data_dir, name))
+
+
+def load_visible(data_dir: Path, name: str, *, work: bool) -> Topic | None:
+    """A topic, or None when it is private and the caller is a work app. Privacy is decided
+    before the format is checked, so a work app never gets an error (which names the file)
+    about a private topic."""
+    topic, raw_format = _read(data_dir, name)
+    if work and topic.private:
+        return None
+    return _checked(topic, raw_format)
 
 
 def load_all(data_dir: Path, *, public_only: bool = False) -> list[Topic]:
     """All topics. With public_only (work apps) private topics are dropped as soon as their
-    front-matter is read, so their text is never held by the work-mode process."""
+    front-matter is read (before their format is checked), so their text is never held by the
+    work-mode process and their problems never surface there."""
     topics = []
     for name in topic_names(data_dir):
-        topic = load(data_dir, name)
-        if public_only and topic.private:
-            continue
-        topics.append(topic)
+        topic = load_visible(data_dir, name, work=public_only)
+        if topic is not None:
+            topics.append(topic)
     return topics
 
 

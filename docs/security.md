@@ -110,6 +110,14 @@ does not set or read Windows ACLs. What that means in practice:
 - **Same as everywhere else.** The vault is plaintext unless you encrypt it: turn on BitLocker (or device encryption),
   and keep it out of OneDrive and other cloud folders.
 
+## Review
+
+The tokeniser and work mode are open for outside review: the [review brief](review/brief.md)
+gives scope, the claims to test, a code map and how to report findings. The
+[internal pre-review](review/internal-pre-review.md) records what was probed before that, and
+what was fixed or filed. Report vulnerabilities privately, as described in
+[SECURITY.md](../SECURITY.md).
+
 ## Recommendations
 
 1. Turn on full-disk encryption (FileVault, LUKS, BitLocker) on every device that syncs the vault.

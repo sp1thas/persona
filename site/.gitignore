@@ -4,3 +4,4 @@ dist/
 # Generated from ../docs and ../README.md by scripts/sync-docs.mjs
 src/content/docs/*.md
 src/content/docs/integrations/
+src/content/docs/review/

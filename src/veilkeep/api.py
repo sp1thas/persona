@@ -78,8 +78,8 @@ def read(paths: Paths, topic: str = "", *, work: bool = False) -> str:
         name = store.topic_name(topic)
         if name not in store.topic_names(paths.data_dir):
             return f"There is no topic {name!r}. Call read_persona() without a topic to see the list."
-        found = store.load(paths.data_dir, name)
-        if not _visible(found, work):
+        found = store.load_visible(paths.data_dir, name, work=work)
+        if found is None:
             # Same answer as a topic that doesn't exist, so a work app can't probe for private topics.
             return f"There is no topic {name!r}. Call read_persona() without a topic to see the list."
         return _cap(found.body.strip(), MAX_READ_CHARS, name)
@@ -173,8 +173,8 @@ def search(
 
     if topic:
         name = store.topic_name(topic)
-        found = store.load(paths.data_dir, name) if name in store.topic_names(paths.data_dir) else None
-        if found is None or not _visible(found, work):
+        found = store.load_visible(paths.data_dir, name, work=work) if name in store.topic_names(paths.data_dir) else None
+        if found is None:
             raise VeilkeepError(f"there is no topic {name!r}; call read_persona() to see the list")
         topics = [found]
     else:
@@ -289,8 +289,8 @@ def remember(
         section = store.clean_section(section) if section.strip() else ""
         name = store.topic_name(topic or CORE)
         exists = name in store.topic_names(paths.data_dir)
-        target = store.load(paths.data_dir, name) if exists else store.new_topic(paths.data_dir, name, private=not work)
-        if not _visible(target, work):
+        target = store.load_visible(paths.data_dir, name, work=work) if exists else store.new_topic(paths.data_dir, name, private=not work)
+        if target is None:
             raise VeilkeepError(f"topic {name!r} is private and can't be changed from this app")
 
         vault = _vault_for(paths, work)
@@ -327,8 +327,8 @@ def correct(
         _limit("old", old)
         _limit("new", new)
         name = store.topic_name(topic or CORE)
-        target = store.load(paths.data_dir, name)
-        if not _visible(target, work):
+        target = store.load_visible(paths.data_dir, name, work=work)
+        if target is None:
             raise VeilkeepError(f"unknown topic {name!r}")  # same as a topic that does not exist
 
         vault = _vault_for(paths, work)
