@@ -86,7 +86,9 @@ editor. Two optional safety nets:
   exact text before the last change not yet undone; running it again walks further back.
   `veilkeep undo --list` shows what can be undone. If the file changed since (edited by hand or
   synced from another device), undo refuses unless `--force`; the overwritten text stays in the
-  log. Undoing the creation of a topic removes its file. Syncthing's file versioning remains a
+  log. Undoing the creation of a topic removes its file. Undo stops at a data migration
+  (`veilkeep migrate`, which runs under the write lock like every save): the versions before
+  it are in an older format, and the migration's backup is the way back. Syncthing's file versioning remains a
   second, cross-device undo.
 
 **Forgetting.** There is no separate tool: an app forgets a fact with `correct(topic, old)` and

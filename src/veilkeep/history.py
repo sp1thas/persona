@@ -9,6 +9,11 @@ Undo restores the `before` text of the latest change that hasn't been undone yet
 or of any topic), inside `store.write_lock`, and records that as a change too. Undoing again
 walks further back. If the file no longer matches what that change left (edited by hand, or
 synced from another device), undo refuses unless forced, so it never discards a newer edit.
+
+Changes made by `migrate` are logged but never undone, not even with --force: their `before`
+text is in an older data format (or the step moved the file from elsewhere), so restoring it
+would leave a half-migrated folder. Undo stops at them (a topic's changes from before its
+latest migration aren't offered either) and points to the migration backup.
 """
 
 from __future__ import annotations
@@ -41,11 +46,22 @@ def _facts(text: str | None) -> int:
 
 
 def undoable(paths: Paths, topic: str = "") -> list[dict]:
-    """Changes that `undo` could still revert, oldest first (undo entries themselves excluded)."""
+    """Changes that `undo` could still revert, oldest first. Undo entries are excluded, and so
+    are a topic's migration entries and everything before its latest one (see module docstring)."""
     found = entries(paths)
     undone = {e.get("undoes") for e in found}
+    migrated = {e["topic"]: i for i, e in enumerate(found) if e["source"] == "migrate"}
     name = store.topic_name(topic) if topic else ""
-    return [e for e in found if e["source"] != "undo" and e["id"] not in undone and (not name or e["topic"] == name)]
+    return [
+        e for i, e in enumerate(found)
+        if e["source"] not in ("undo", "migrate") and i > migrated.get(e["topic"], -1)
+        and e["id"] not in undone and (not name or e["topic"] == name)
+    ]
+
+
+def _migrated(paths: Paths, topic: str) -> bool:
+    name = store.topic_name(topic) if topic else ""
+    return any(e["source"] == "migrate" and (not name or e["topic"] == name) for e in entries(paths))
 
 
 def summary(entry: dict) -> str:
@@ -59,7 +75,12 @@ def undo(paths: Paths, topic: str = "", *, force: bool = False) -> dict:
         candidates = undoable(paths, topic)
         if not candidates:
             where = f" for {store.topic_name(topic)!r}" if topic else ""
-            raise VeilkeepError(f"nothing to undo{where} on this device")
+            hint = (
+                f". Undo stops at a data migration (the earlier versions are in an older format); the copy "
+                f"from before it is in {paths.state_dir / 'backups'}"
+                if _migrated(paths, topic) else ""
+            )
+            raise VeilkeepError(f"nothing to undo{where} on this device{hint}")
         last = candidates[-1]
         name = last["topic"]
         path = store.topic_path(paths.data_dir, name)

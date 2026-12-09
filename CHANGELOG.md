@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - A sentence repeated in the work-mode row of `docs/security.md`.
+- `veilkeep migrate` now holds the write lock for the whole run (format check, backup, steps and the final `check --fix`), so a save from an app during a migration waits for it instead of landing between the backup and a step or in a half-migrated folder. If another write holds the lock, migrate waits up to 120 seconds, then stops without changing anything and says so. `veilkeep undo` no longer reverts migration changes (or a topic's changes from before its latest migration), which would have restored older-format files; it points to the migration backup instead (#92).
 
 ## [0.9.0b1] - 2026-12-08
 

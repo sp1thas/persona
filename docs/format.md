@@ -193,6 +193,17 @@ present) and runs the steps from that version up to the current one, in order:
 
 Running it again on current data is a no-op.
 
+The whole run, from the format check to the final `check --fix`, holds the same write lock
+as every save, so an app saving through the MCP server during a migration waits for it to
+finish and then saves into the migrated files; nothing it writes is lost or lands in a
+half-migrated folder. If another write holds the lock, `migrate` waits up to 120 seconds,
+then stops without changing anything and says to run it again.
+
+Migration changes are recorded in `changes.jsonl` with source `migrate`, but `veilkeep undo`
+doesn't revert them (not even with `--force`), nor a topic's changes from before its latest
+migration: those versions are in the older format, so putting one back would leave a
+half-migrated folder. To go back, restore the copy in `backups/`.
+
 ### Adding a format (for contributors)
 
 1. Bump `store.FORMAT_VERSION`. Leave `store.BASELINE_FORMAT` at 2: unmarked files stay format 2.
