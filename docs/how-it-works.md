@@ -57,15 +57,23 @@ the topics that matched, never the query.
    equal; invisible characters such as zero-width spaces are skipped; the words of a value may be
    separated by spaces, line breaks, `-`, `_`, `.` or markdown emphasis, so `Robin-Example` and
    `**Robin** Example` match `Robin Example`; whole words only, longest values first; no stemming,
-   so inflected forms such as `Γιώργου` need their own entry; look-alike letters from other
-   alphabets are not mapped).
+   so inflected forms such as `Γιώργου` need their own entry). Look-alike letters from another
+   alphabet are matched too: `Rоbin` with a Cyrillic `о`, `Ηarry` with a Greek `Η`, or a Latin
+   `o` inside `Θεσσαλoνίκη`, using a pruned table from the Unicode confusables data (UTS #39).
+   Only single letters from the Latin, Greek, Cyrillic and Armenian alphabets are mapped, and
+   only across alphabets: plain ASCII letters are never remapped (`rn` is not `m`, `0` is not
+   `O`), letters of one alphabet never merge (Greek `θ` is not `ο`), and a word written wholly in
+   another alphabet is a different word (Greek `και` is not the name `Kai`), so Greek and Latin
+   names in one vault stay apart. Accented Latin letters such as `ı`, `ø` or `ð` match their
+   plain letter.
 3. Rejects the fact if it uses a placeholder the vault doesn't know.
 4. Looks for details that were written in the clear without a token: capitalised words that look
    like names, email addresses, phone numbers and IBANs (valid checksum). If it finds any,
    **nothing is saved and nothing is tokenised**; the reply lists them. The app then either
    tokenises the personal ones (`new_names`) or repeats the call with `keep=[...]` for values that
    are not personal (a public city, a brand). This is a heuristic: it favours few false alarms,
-   so it misses single first names at the start of a sentence, names written in lowercase,
+   so it misses single first names at the start of a sentence (unless the word mixes alphabets,
+   like `Rоbin` with a Cyrillic `о`), names written in lowercase,
    all-capital names and unusual phone formats. It is a safety net behind `new_names`, not a replacement for it.
 4. Appends it as a bullet under the section (default `## Notes`), creating the topic or
    section if needed, and refusing exact duplicates.

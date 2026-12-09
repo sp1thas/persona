@@ -82,13 +82,32 @@ def test_p6_fullwidth_bold_and_case_variants_are_tokenised(paths, text):
     assert vault(paths).tokenize(text)[0] == "{{PARTNER}}"
 
 
-def test_p7_limit_cyrillic_homoglyphs_are_not_tokenised_but_are_flagged_mid_sentence(paths):
-    spoofed = "Rоbin Example"  # Cyrillic о
-    assert vault(paths).tokenize(spoofed)[0] == spoofed  # limit: no confusables mapping
-    with pytest.raises(api.Unconfirmed):
-        api.remember(paths, "family", f"Dinner with {spoofed}")
-    # limit: a single homoglyph word at the start of a sentence is neither tokenised nor flagged
-    assert detect.find("Rоbin likes jazz") == []
+@pytest.mark.parametrize(
+    "spoofed",
+    [
+        "Rоbin Example",  # Cyrillic о
+        "Rοbin Example",  # Greek omicron
+        "RОBIN EXАMPLE",  # Cyrillic capital О and А
+        "Rоbіn Ехаmрlе",  # Cyrillic о, і, х, а, р, е
+        "Robin Εxample",  # Greek capital epsilon
+        "Ｒоbin Example",  # fullwidth R with a Cyrillic о
+    ],
+)
+def test_p7_look_alike_letters_from_other_alphabets_are_tokenised(paths, spoofed):
+    assert vault(paths).tokenize(spoofed)[0] == "{{PARTNER}}"
+    assert vault(paths).leaks(f"Dinner with {spoofed}") == ["PARTNER"]
+    assert vault(paths).match(spoofed) == "PARTNER"
+
+
+def test_p7_spoofed_name_is_saved_as_its_token(paths):
+    result = api.remember(paths, "family", "Dinner with Rоbin Example")
+    assert result["saved"] == "Dinner with {{PARTNER}}"
+    assert "Rоbin" not in (paths.data_dir / "topics" / "family.md").read_text(encoding="utf-8")
+
+
+def test_p7_single_mixed_script_word_at_sentence_start_is_flagged():
+    assert detect.find("Rоbin likes jazz") == [detect.Candidate("name", "Rоbin")]
+    assert detect.find("Robin likes jazz") == []  # a plain first word stays unflagged, as before
 
 
 # --- P8-P11: splitting, joining, case, accents -----------------------------------------
@@ -126,7 +145,7 @@ def test_p10_turkish_dotted_capital_i_folds(tmp_path):
     v = Vault(tmp_path / "tokens.yaml")
     v.add("CITY", "Istanbul")
     assert v.tokenize("İSTANBUL")[0] == "{{CITY}}"
-    assert v.tokenize("ıstanbul")[0] == "ıstanbul"  # limit: dotless ı is its own letter
+    assert v.tokenize("ıstanbul")[0] == "{{CITY}}"  # dotless ı passes for i (UTS #39)
 
 
 def test_p11_limit_lowercase_unstored_names_are_not_flagged():

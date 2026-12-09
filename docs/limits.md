@@ -75,10 +75,14 @@ the stored value in one of those forms can still be saved in the clear:
 
 - **Other forms of a name.** Inflected forms (`Γιώργου` for a stored `Γιώργος`), nicknames
   and misspellings are not matched. Store each form you use as its own entry if it matters.
-- **Look-alike letters.** A name spelled with letters from another alphabet that look the same
-  (a Cyrillic `о` in `Rоbin`) is a different string and is not replaced. The check below flags
-  it in most positions, but not as a single word at the start of a sentence. Turkish dotless
-  `ı` is its own letter too, so `ıstanbul` does not match `Istanbul`.
+- **Look-alike letters.** Letters from another alphabet mixed into a name (a Cyrillic `о` in
+  `Rоbin`, a Greek `Η` in `Ηarry`) are matched, and so is Turkish dotless `ı`. What is not
+  matched: a name written *wholly* in another alphabet (`Кай` in Cyrillic for a stored `Kai`;
+  this is what keeps Greek `και` from being replaced), look-alikes from other alphabets
+  (Cherokee, Coptic, ...), look-alikes made of two characters (`rn` for `m`), and ASCII digits
+  for letters (`B0b`). A letter that looks like two different Latin letters in capital and small
+  form (Greek `Η`/`η`: `H` and `n`) matches either, but not both kinds within one name. The check
+  below flags a capitalised word that mixes alphabets wherever it appears.
 - **Markup inside a word.** `Rob**in** Example` is not replaced (the check below flags it).
 - **Unstored details.** A name, email, phone number or IBAN that is not in the vault is caught
   only by a heuristic check when a fact is saved. It favours few false alarms, so it misses

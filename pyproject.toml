@@ -58,7 +58,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["src", "tests", "examples", "docs", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "pyproject.toml", "server.json", "smithery.yaml"]
+only-include = ["src", "tests", "scripts","examples", "docs", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "pyproject.toml", "server.json", "smithery.yaml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/veilkeep"]

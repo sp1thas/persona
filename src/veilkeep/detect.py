@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from veilkeep.vault import strip_ignorable
+from veilkeep.vault import alphabets, strip_ignorable
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+(?![\w-])")
 PHONE = re.compile(r"(?<![\w+])\+?\d(?:[\d ().-]{6,18})\d(?!\w)")
@@ -84,7 +84,8 @@ def _names(text: str) -> list[tuple[int, str]]:
         first = i
         if sentence_start and j - i >= 2:
             first = i + 1  # "Meets Robin Example": the first word is just a capital letter
-        if j > i or not sentence_start:
+        # A word mixing alphabets ("Rоbin" with a Cyrillic о) is never an ordinary capitalised word.
+        if j > i or not sentence_start or len(alphabets(m.group())) > 1:
             found.append((words[first].start(), text[words[first].start():words[j].end()]))
         i = j + 1
     return found
