@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from veilkeep.vault import strip_ignorable
+
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+(?![\w-])")
 PHONE = re.compile(r"(?<![\w+])\+?\d(?:[\d ().-]{6,18})\d(?!\w)")
 IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])")
@@ -90,7 +92,9 @@ def _names(text: str) -> list[tuple[int, str]]:
 
 def find(text: str) -> list[Candidate]:
     """Candidates in `text`, in order of appearance, without repeats. Existing {{TOKENS}} are ignored."""
-    clean = TOKEN.sub(lambda m: " " * len(m.group()), text)
+    # Invisible characters (zero-width space, soft hyphen, ...) would split "Jo​hn" into pieces
+    # that no longer look like a name; values are reported without them.
+    clean = TOKEN.sub(lambda m: " " * len(m.group()), strip_ignorable(text))
     hits: list[tuple[int, Candidate]] = []
     taken: list[tuple[int, int]] = []
 

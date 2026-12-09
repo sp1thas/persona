@@ -52,7 +52,8 @@ private: true
 ```
 
 - **File name.** `topics/<name>.md`, where `<name>` is lowercase letters, digits and `-`
-  (a name an app passes, like "Side projects", becomes `side-projects`). `core.md` sits
+  (a name an app passes, like "Side projects", becomes `side-projects`), at most 100
+  characters and not a name Windows reserves (`con`, `nul`, `com1`, ...). `core.md` sits
   directly in the data folder. Files starting with `.` and Syncthing conflict copies
   (`*.sync-conflict-*`) are not topics.
 - **Front-matter** is optional: a YAML mapping between a first line `---` and the next
@@ -120,8 +121,10 @@ PARTNER: Robin Example
   conversions to booleans and numbers are switched off.
 - **Header and order.** On save Veilkeep writes the header comment, then the `format:`
   line, then the entries sorted by name. Comments you add yourself are not kept.
-- **Matching.** Values are matched ignoring case, accents and repeated spaces, as whole
-  words. Values shorter than 3 characters are never replaced automatically.
+- **Matching.** Values are matched ignoring case, accents, invisible characters (zero-width
+  spaces, soft hyphens, bidi marks) and what sits between their words (spaces, line breaks,
+  `-`, `_`, `.`, markdown `*`/`~`), as whole words. Values shorter than 3 characters are never
+  replaced automatically. Values added through `new_names` can't contain `{{` or `}}`.
 - **Permissions.** The plaintext file is written owner-only (`0600`) in an owner-only folder
   (`0700`); `veilkeep check` reports anything looser.
 

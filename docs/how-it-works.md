@@ -54,16 +54,19 @@ the topics that matched, never the query.
 1. Stores any `new_names` in the vault (refusing to reuse a placeholder for a different value).
 2. Replaces every known real value in the fact with its placeholder (ignoring case, accents and
    final sigma, so `Γιώργος`, `ΓΙΩΡΓΟΣ` and `Γιωργος` all match; composed and decomposed Unicode are
-   equal; whole words only, longest values first; no stemming, so inflected forms such as
-   `Γιώργου` need their own entry).
+   equal; invisible characters such as zero-width spaces are skipped; the words of a value may be
+   separated by spaces, line breaks, `-`, `_`, `.` or markdown emphasis, so `Robin-Example` and
+   `**Robin** Example` match `Robin Example`; whole words only, longest values first; no stemming,
+   so inflected forms such as `Γιώργου` need their own entry; look-alike letters from other
+   alphabets are not mapped).
 3. Rejects the fact if it uses a placeholder the vault doesn't know.
 4. Looks for details that were written in the clear without a token: capitalised words that look
    like names, email addresses, phone numbers and IBANs (valid checksum). If it finds any,
    **nothing is saved and nothing is tokenised**; the reply lists them. The app then either
    tokenises the personal ones (`new_names`) or repeats the call with `keep=[...]` for values that
    are not personal (a public city, a brand). This is a heuristic: it favours few false alarms,
-   so it misses single first names at the start of a sentence, all-capital names and unusual
-   phone formats. It is a safety net behind `new_names`, not a replacement for it.
+   so it misses single first names at the start of a sentence, names written in lowercase,
+   all-capital names and unusual phone formats. It is a safety net behind `new_names`, not a replacement for it.
 4. Appends it as a bullet under the section (default `## Notes`), creating the topic or
    section if needed, and refusing exact duplicates.
 

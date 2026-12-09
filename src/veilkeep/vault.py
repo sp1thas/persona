@@ -31,12 +31,17 @@ from veilkeep.store import (
     file_format,
     require_current,
     writing_format,
+    yaml_position,
 )
 
 TOKEN = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
 TOKEN_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # Values shorter than this collide with ordinary words too often to replace automatically.
 MIN_VALUE_LEN = 3
+# Between the words of a stored value: whitespace (line breaks included), or the joiners and
+# markdown emphasis that glue words without changing them ("Robin-Example", "robin.example@…",
+# "**Robin** Example").
+WORD_GAP = r"[\s\-_.*~]+"
 HEADER = "# veilkeep vault: TOKEN -> real value. Plaintext; never commit, never paste into a chat.\n"
 
 
@@ -83,19 +88,46 @@ def _fold_char(ch: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
-def _fold(text: str) -> tuple[str, list[int]]:
+# Invisible characters that don't change how a name reads: zero-width space/joiners, word joiner,
+# soft hyphen, bidi marks, BOM (all category Cf), plus variation selectors and the combining
+# grapheme joiner. Inside a name they would otherwise hide it from matching ("Rob​in").
+_INVISIBLE_RANGES = ((0x034F, 0x034F), (0x180B, 0x180F), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF))
+
+
+def ignorable(ch: str) -> bool:
+    """True for an invisible formatting character that matching skips (see `_fold`)."""
+    if unicodedata.category(ch) == "Cf":
+        return True
+    code = ord(ch)
+    return any(lo <= code <= hi for lo, hi in _INVISIBLE_RANGES)
+
+
+def strip_ignorable(text: str) -> str:
+    return "".join(ch for ch in text if not ignorable(ch))
+
+
+def _fold(text: str, invisible: str = "") -> tuple[str, list[int]]:
     """Folded text plus, for each folded character, the index of the original character it came from.
 
     Matching runs on the folded text, replacements are applied to the original, so accents,
-    case, final sigma and composed or decomposed forms never decide whether a value is found.
+    case, final sigma, composed or decomposed forms and invisible characters never decide
+    whether a value is found. Invisible characters fold to `invisible`: dropped by default (so
+    "Rob​in" matches "Robin"), or a space when they may separate words ("Hi​Robin").
     """
     out: list[str] = []
     origin: list[int] = []
     for i, ch in enumerate(text):
-        folded = _fold_char(ch)
+        folded = invisible if ignorable(ch) else _fold_char(ch)
         out.append(folded)
         origin.extend([i] * len(folded))
     return "".join(out), origin
+
+
+def _foldings(text: str) -> list[tuple[str, list[int]]]:
+    """The folded forms to match against: one, or two when the text holds invisible characters."""
+    if any(ignorable(ch) for ch in text):
+        return [_fold(text), _fold(text, " ")]
+    return [_fold(text)]
 
 
 def _norm(value: str) -> str:
@@ -123,7 +155,9 @@ class Vault:
             try:
                 data = _load_strings(read_vault_text(path)) or {}
             except yaml.YAMLError as exc:
-                raise VeilkeepError(f"{path} is not valid YAML ({exc})") from None
+                # Never echo the YAML error itself: it quotes the offending line, i.e. a real value,
+                # and this message can reach an app (and the access log).
+                raise VeilkeepError(f"{path} is not valid YAML ({yaml_position(exc)})") from None
             if not isinstance(data, dict):
                 raise VeilkeepError(f"{path} must be a mapping of TOKEN -> value")
             data, version = _split_marker(data, str(path))
@@ -166,6 +200,9 @@ class Vault:
         value = " ".join(value.split())
         if not value:
             raise VeilkeepError(f"empty value for {{{{{token}}}}}")
+        if "{{" in value or "}}" in value:
+            # A value shaped like a placeholder would rewrite existing placeholders on every save.
+            raise VeilkeepError(f"the value for {{{{{token}}}}} contains '{{{{' or '}}}}'; pass the real value, not a placeholder")
         if self.match(value):
             return False
         if token in self.values:
@@ -190,31 +227,48 @@ class Vault:
         # Longest values first, so "Robin Example" wins over "Robin".
         for name, value in sorted(self.values.items(), key=lambda kv: -len(kv[1])):
             if len(value.strip()) >= MIN_VALUE_LEN:
-                pattern = r"\s+".join(re.escape(_fold(part)[0]) for part in value.split())
+                pattern = WORD_GAP.join(re.escape(_fold(part)[0]) for part in value.split())
                 yield name, re.compile(rf"(?<![\w{{]){pattern}(?![\w}}])")
+
+    @staticmethod
+    def _spans(pattern: re.Pattern, foldings: list[tuple[str, list[int]]]) -> list[tuple[int, int]]:
+        """Where `pattern` matches, as merged (start, end) ranges of the original text."""
+        found = sorted(
+            (origin[m.start()], origin[m.end() - 1] + 1)
+            for folded, origin in foldings
+            for m in pattern.finditer(folded)
+        )
+        merged: list[tuple[int, int]] = []
+        for a, b in found:
+            if merged and a < merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+            else:
+                merged.append((a, b))
+        return merged
 
     def tokenize(self, text: str) -> tuple[str, list[str]]:
         """Replace known real values with their tokens. Returns (text, tokens used)."""
         used = []
+        foldings = _foldings(text)  # folded once, again only after a replacement
         for name, pattern in self._patterns():
-            folded, origin = _fold(text)
-            spans = [(m.start(), m.end()) for m in pattern.finditer(folded)]
+            spans = self._spans(pattern, foldings)
             if not spans:
                 continue
             used.append(name)
             pieces, last = [], 0
-            for start, end in spans:
-                a, b = origin[start], origin[end - 1] + 1
+            for a, b in spans:
                 pieces.append(text[last:a])
                 pieces.append(f"{{{{{name}}}}}")
                 last = b
             pieces.append(text[last:])
             text = "".join(pieces)
+            foldings = _foldings(text)
         return text, sorted(used)
 
     def leaks(self, text: str) -> list[str]:
-        """Tokens whose real value appears verbatim in `text`."""
-        return sorted(name for name, pattern in self._patterns() if pattern.search(_fold(text)[0]))
+        """Tokens whose real value appears in `text` (as `tokenize` would find it)."""
+        foldings = [folded for folded, _ in _foldings(text)]
+        return sorted(name for name, pattern in self._patterns() if any(pattern.search(f) for f in foldings))
 
     def fill(self, text: str) -> tuple[str, list[str], list[str]]:
         """Replace tokens with real values. Returns (text, filled, unknown)."""

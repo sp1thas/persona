@@ -68,21 +68,30 @@ That is a profile, not an anonymous record. Some ways it gets narrowed down:
 
 ## Matching is not perfect
 
-Veilkeep replaces a stored value wherever it appears as a whole word, ignoring case and
-accents. Anything that is not literally the stored value can still be saved in the clear:
+Veilkeep replaces a stored value wherever it appears as a whole word, ignoring case, accents,
+invisible characters (zero-width spaces, soft hyphens) and whether its words are separated by
+spaces, line breaks, hyphens, dots, underscores or markdown emphasis. Anything that is not
+the stored value in one of those forms can still be saved in the clear:
 
 - **Other forms of a name.** Inflected forms (`Γιώργου` for a stored `Γιώργος`), nicknames
   and misspellings are not matched. Store each form you use as its own entry if it matters.
+- **Look-alike letters.** A name spelled with letters from another alphabet that look the same
+  (a Cyrillic `о` in `Rоbin`) is a different string and is not replaced. The check below flags
+  it in most positions, but not as a single word at the start of a sentence. Turkish dotless
+  `ı` is its own letter too, so `ıstanbul` does not match `Istanbul`.
+- **Markup inside a word.** `Rob**in** Example` is not replaced (the check below flags it).
 - **Unstored details.** A name, email, phone number or IBAN that is not in the vault is caught
   only by a heuristic check when a fact is saved. It favours few false alarms, so it misses
-  some names (for example a single first name at the start of a sentence).
+  some names: a single first name at the start of a sentence, and names written in lowercase
+  (`dinner with jane roe`).
 - **Short values.** Values under three characters are never replaced, to avoid replacing
   parts of ordinary words.
 - **Common words.** A stored value that is also an ordinary word (a name like "May") is
   replaced everywhere it appears.
 
 `veilkeep check` finds stored values left in the topic files; `veilkeep check --fix` replaces
-them.
+them. The [internal pre-review](review/internal-pre-review.md) lists every case probed, with
+its result.
 
 ## What Veilkeep protects, and what it does not
 

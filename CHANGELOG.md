@@ -4,7 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+- Invisible characters no longer hide a stored name from tokenising: zero-width spaces and joiners, word joiners, soft hyphens, bidi marks, BOMs and variation selectors inside a name (`Rob​in Example`) are skipped when matching, and `veilkeep check` finds such names in hand-edited files. Save-time detection of unstored names ignores them too.
+- Error messages never quote file contents: a syntax error in `tokens.yaml` or in a topic's front-matter used to include the offending line (possibly a real value) in the tool reply and the access log; it now gives the line and column only.
+- Work apps skip private topics before checking their data format, so a private topic in a newer format (or another broken state) no longer makes work-mode reads fail with an error naming the file.
+- The words of a stored value now match when joined by `-`, `_`, `.` or markdown emphasis as well as whitespace (`Robin-Example`, `robin.example@…`, `**Robin** Example`).
+- Vault values containing `{{` or `}}` are refused (they would rewrite existing placeholders on every save). Topic names longer than 100 characters and Windows device names (`con`, `nul`, ...) are refused with a clear message.
+
 ### Documentation
+- `docs/review/brief.md`, the brief for the external review of the tokeniser and work mode: scope, the security claims to test, threat model, code map, how to run the suite and the tokenisation benchmark, attack ideas, how to report (private advisory or public issue), a findings template and an invitation text for reviewers. `docs/review/internal-pre-review.md` lists the 21 probes of the internal pre-review, their results and severities, what was fixed and what was filed; the probes are tests in `tests/test_pre_review_probes.py`. Both are linked from `docs/security.md` and in the site's Reference section.
+- The honest limits page now covers look-alike letters from other alphabets, markup inside a word and lowercase names.
 - Data format 2 is frozen for 1.0. `docs/format.md` is now the full on-disk reference: topic files (front-matter keys, sections, facts, the `## To review` queue, HTML comment hints), the `{{NAME}}` placeholder grammar, the vault's short and long forms (`value`, `work`, `note`) and its encrypted `.age` variant, plus the per-device config keys and state files (`access.jsonl`, `changes.jsonl`, `outbox/`, `backups/`).
 - `docs/compatibility.md`, the compatibility promise: from 1.0 every older data format keeps loading (migrated forward by `veilkeep migrate`), format changes come only with a migration and a CHANGELOG entry, newer formats are refused with a clear message, and MCP tool and parameter names stay stable within a major version. Lists what is not covered (access and change log fields, command output, wording, Python modules). Linked from the README, the format page and the site.
 - `docs/integrations/pennyloom.md`: a spec (not implemented) for Pennyloom reading household facts from Veilkeep over MCP. Optional and off by default on both sides, read-only (`read_persona` and `search` for allow-listed topics only), personal server only, placeholders kept as placeholders, with the data flow, logging, failure modes, versioning assumptions and open questions. The implementation is tracked in sp1thas/pennyloom#99. The docs site gets an Integrations section (the sync script now also copies `docs/integrations/`), and `tests/test_integration_specs.py` fails if a tool or parameter the spec names is renamed.
@@ -12,6 +21,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Releases no longer depend on PyPI: the GitHub release (package files, SBOM, attestations) is created from the build, and the PyPI job runs only when the `PUBLISH_PYPI` repository variable is `true`. Install docs say how to install from GitHub until the package is on PyPI.
+- Tokenising folds the text once per save instead of once per vault entry: much faster with large vaults (500 entries and a 2,000-character fact: about 1.1 s before, 0.04 s now).
 
 ### Added
 - Golden format fixtures in `tests/data/format/v1/` and `v2/`: every format must keep loading (migrating first where needed), current files must be written back byte for byte, and the version stated in `docs/format.md` must match the code.

@@ -50,8 +50,8 @@ function readmeUsage() {
   return `# Usage\n\n${chunks.join('\n')}`;
 }
 
-// docs/*.md, plus one level of subfolders (docs/integrations/*.md), keeping the folder in the URL.
-const SUBDIRS = ['integrations'];
+// docs/*.md, plus one level of subfolders (docs/integrations/*.md, docs/review/*.md), keeping the folder in the URL.
+const SUBDIRS = ['integrations', 'review'];
 
 mkdirSync(out, { recursive: true });
 for (const name of readdirSync(out)) {
