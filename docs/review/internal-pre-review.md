@@ -59,9 +59,9 @@ Also changed: tokenising folds the text once per save instead of once per vault 
 
 | # | Probe | Result | Severity |
 |---|---|---|---|
-| P7 | Cyrillic look-alike letter in a stored name (`Rоbin Example`) | Not tokenised. Detection flags it mid-sentence or as two capitalised words, but not as a single word at the start of a sentence. Filed as [#91](https://github.com/sp1thas/veilkeep/issues/91) | Low |
+| P7 | Cyrillic look-alike letter in a stored name (`Rоbin Example`) | Not tokenised. Detection flags it mid-sentence or as two capitalised words, but not as a single word at the start of a sentence. Filed as [#91](https://github.com/sp1thas/veilkeep/issues/91). **Fixed since** (#91): look-alike letters from another alphabet are matched, and detection flags a word that mixes alphabets anywhere | Low |
 | P9 | Markup *inside* a word (`Rob**in** Example`), HTML entities (`R&#111;bin`), percent-encoding, a markdown link around one word of the name | Not tokenised; in every case tried, detection flags the remaining capitalised word, so the fact is refused until confirmed | Info |
-| P10 | Turkish dotless `ı` (`ıstanbul` for `Istanbul`) | Not matched: a different letter | Info |
+| P10 | Turkish dotless `ı` (`ıstanbul` for `Istanbul`) | Not matched: a different letter. **Fixed since** (#91): `ı` passes for `i` | Info |
 | P11 | An unstored name written in lowercase (`dinner with jane roe`) | Not flagged: detection looks for capitalised words | Info (heuristic by design) |
 
 Other limits already documented are unchanged: inflected forms and nicknames, values under three
@@ -71,7 +71,11 @@ characters, common-word values, and the two work-mode leaks in
 ## Filed for later
 
 - [#91](https://github.com/sp1thas/veilkeep/issues/91): match look-alike letters (Unicode
-  confusables, UTS #39) when tokenising. Low.
+  confusables, UTS #39) when tokenising. Low. Fixed: a pruned confusables table (Latin, Greek,
+  Cyrillic and Armenian single letters, matched only across alphabets) is applied after
+  folding; `tokenize`, `leaks` (so `check`) and `match` use it. The probes in
+  `test_pre_review_probes.py` now assert the fix; what remains is in
+  [Honest limits](../limits.md).
 - [#92](https://github.com/sp1thas/veilkeep/issues/92): `veilkeep migrate` ran without the
   write lock, so a save from an app during a migration could interleave with it. Low (a short,
   user-started window; old-format files are refused until migrated). Fixed: the whole migration

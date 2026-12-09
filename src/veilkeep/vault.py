@@ -18,11 +18,13 @@ from __future__ import annotations
 import os
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 from veilkeep import encryption
+from veilkeep._confusables import PROTOTYPES
 from veilkeep.store import (
     BASELINE_FORMAT,
     FORMAT_KEY,
@@ -123,15 +125,101 @@ def _fold(text: str, invisible: str = "") -> tuple[str, list[int]]:
     return "".join(out), origin
 
 
-def _foldings(text: str) -> list[tuple[str, list[int]]]:
-    """The folded forms to match against: one, or two when the text holds invisible characters."""
-    if any(ignorable(ch) for ch in text):
-        return [_fold(text), _fold(text, " ")]
-    return [_fold(text)]
+# Look-alike letters (UTS #39 confusables, pruned: see scripts/generate_confusables.py). After
+# folding, each one is translated to the Latin or Greek letter it passes for (its prototype), so
+# "Rоbin" with a Cyrillic о reads "robin". The translation is one character for one, so the origin
+# map still points at the text as written. A few letters pass for two (Greek η: `H` and `n`), so
+# there is a second translation that takes the other one.
+_PRIMARY = str.maketrans({key: protos[0] for key, protos in PROTOTYPES.items()})
+_SECONDARY = str.maketrans({key: protos[1 if len(protos) > 1 else 0] for key, protos in PROTOTYPES.items()})
+_AMBIGUOUS = frozenset(key for key, protos in PROTOTYPES.items() if len(protos) > 1)
 
 
+@lru_cache(maxsize=8192)
+def _skeletons(folded: str) -> tuple[str, str]:
+    """`folded` with look-alikes translated to their first and to their second prototype.
+
+    One step only: a prototype is never translated again, so `h` and `n` (both like Greek `η`)
+    never become one letter."""
+    primary = folded.translate(_PRIMARY)
+    if not _AMBIGUOUS.intersection(folded):
+        return primary, primary
+    return primary, folded.translate(_SECONDARY)
+
+
+def _foldings(text: str) -> list[tuple[str, list[int], int | None]]:
+    """The forms to match against: (skeleton, origin map, which prototype: 0, 1, or None for either).
+
+    One form, or two when the text holds invisible characters (dropped, or read as a space), each
+    doubled when the text holds a letter that passes for two different ones."""
+    folds = [_fold(text), _fold(text, " ")] if any(ignorable(ch) for ch in text) else [_fold(text)]
+    out: list[tuple[str, list[int], int | None]] = []
+    for folded, origin in folds:
+        primary, secondary = _skeletons(folded)
+        if primary == secondary:
+            out.append((primary, origin, None))
+        else:
+            out += [(primary, origin, 0), (secondary, origin, 1)]
+    return out
+
+
+@lru_cache(maxsize=8192)
 def _norm(value: str) -> str:
     return _fold(" ".join(str(value).split()))[0]
+
+
+@lru_cache(maxsize=4096)
+def _script(ch: str) -> str:
+    """The script of a letter as Unicode names it ("LATIN", "GREEK", "CYRILLIC"); "" for anything else.
+
+    Compatibility forms count as their plain letter (fullwidth `Ａ` is Latin)."""
+    folded = _fold_char(ch)
+    if not folded or not folded[0].isalpha():
+        return ""
+    return unicodedata.name(folded[0], "").split(" ")[0]
+
+
+def alphabets(text: str) -> frozenset[str]:
+    """The scripts the letters of `text` are written in, e.g. {"LATIN", "CYRILLIC"} for "Rоbin"."""
+    return frozenset(s for s in map(_script, text) if s)
+
+
+_GAP = re.compile(WORD_GAP)
+
+
+def _spoof_of(value: str, found: str) -> bool:
+    """Whether `found`, which matches stored `value` once look-alikes are translated, is that value.
+
+    Same folded text: yes, as before. Otherwise every differing letter must come from another
+    alphabet (or be an accented Latin letter such as `ı` or `ø` standing for a plain one), so
+    letters of one alphabet never merge (Greek `θ` and `ο` both look like `o` but stay distinct),
+    and the match must not be a whole word in another alphabet: Greek `και` is not the name
+    `Kai`, and a Greek name never matches Latin text of its own.
+    """
+    want, got = _GAP.sub("", _norm(value)), _GAP.sub("", _norm(found))
+    if want == got:
+        return True
+    if len(want) == len(got):
+        for x, y in zip(got, want, strict=True):
+            if x != y and _script(x) == _script(y) and x.isascii() == y.isascii():
+                return False
+    stored, written = alphabets(value), alphabets(found)
+    return not (len(stored) == 1 and len(written) == 1 and stored != written)
+
+
+def _compile(skeleton_parts: list[str]) -> re.Pattern:
+    pattern = WORD_GAP.join(re.escape(part) for part in skeleton_parts)
+    return re.compile(rf"(?<![\w{{]){pattern}(?![\w}}])")
+
+
+@lru_cache(maxsize=4096)
+def _value_patterns(value: str) -> tuple[re.Pattern, re.Pattern | None]:
+    """Patterns for a stored value on the first and second skeleton (None: same as the first)."""
+    parts = [_skeletons(_fold(part)[0]) for part in value.split()]
+    primary = _compile([p for p, _ in parts])
+    if all(p == s for p, s in parts):
+        return primary, None
+    return primary, _compile([s for _, s in parts])
 
 
 def tokens_in(text: str) -> set[str]:
@@ -190,8 +278,17 @@ class Vault:
         return isinstance(entry, dict) and entry.get("work") is True
 
     def match(self, value: str) -> str | None:
+        """The token already standing for `value`: same folded text, or the same with look-alike
+        letters from another alphabet mixed in (as `tokenize` would find it)."""
         wanted = _norm(value)
-        return next((name for name, v in self.values.items() if _norm(v) == wanted), None)
+        wanted_skeletons = _skeletons(wanted)
+        for name, v in self.values.items():
+            stored = _norm(v)
+            if stored == wanted:
+                return name
+            if any(a == b for a, b in zip(wanted_skeletons, _skeletons(stored), strict=True)) and _spoof_of(v, value):
+                return name
+        return None
 
     def add(self, token: str, value: str) -> bool:
         """Store a new name. Returns False when the value is already stored (under any token)."""
@@ -227,17 +324,24 @@ class Vault:
         # Longest values first, so "Robin Example" wins over "Robin".
         for name, value in sorted(self.values.items(), key=lambda kv: -len(kv[1])):
             if len(value.strip()) >= MIN_VALUE_LEN:
-                pattern = WORD_GAP.join(re.escape(_fold(part)[0]) for part in value.split())
-                yield name, re.compile(rf"(?<![\w{{]){pattern}(?![\w}}])")
+                yield name, value
 
     @staticmethod
-    def _spans(pattern: re.Pattern, foldings: list[tuple[str, list[int]]]) -> list[tuple[int, int]]:
-        """Where `pattern` matches, as merged (start, end) ranges of the original text."""
-        found = sorted(
-            (origin[m.start()], origin[m.end() - 1] + 1)
-            for folded, origin in foldings
-            for m in pattern.finditer(folded)
-        )
+    def _spans(value: str, text: str, foldings: list[tuple[str, list[int], int | None]]) -> list[tuple[int, int]]:
+        """Where `value` is found, as merged (start, end) ranges of the original text."""
+        patterns = _value_patterns(value)
+        found = []
+        for skeleton, origin, which in foldings:
+            if which is None:
+                todo = [p for p in patterns if p is not None]
+            else:
+                todo = [patterns[which] or patterns[0]]
+            for pattern in todo:
+                for m in pattern.finditer(skeleton):
+                    a, b = origin[m.start()], origin[m.end() - 1] + 1
+                    if _spoof_of(value, text[a:b]):
+                        found.append((a, b))
+        found.sort()
         merged: list[tuple[int, int]] = []
         for a, b in found:
             if merged and a < merged[-1][1]:
@@ -250,8 +354,8 @@ class Vault:
         """Replace known real values with their tokens. Returns (text, tokens used)."""
         used = []
         foldings = _foldings(text)  # folded once, again only after a replacement
-        for name, pattern in self._patterns():
-            spans = self._spans(pattern, foldings)
+        for name, value in self._patterns():
+            spans = self._spans(value, text, foldings)
             if not spans:
                 continue
             used.append(name)
@@ -267,8 +371,8 @@ class Vault:
 
     def leaks(self, text: str) -> list[str]:
         """Tokens whose real value appears in `text` (as `tokenize` would find it)."""
-        foldings = [folded for folded, _ in _foldings(text)]
-        return sorted(name for name, pattern in self._patterns() if any(pattern.search(f) for f in foldings))
+        foldings = _foldings(text)
+        return sorted(name for name, value in self._patterns() if self._spans(value, text, foldings))
 
     def fill(self, text: str) -> tuple[str, list[str], list[str]]:
         """Replace tokens with real values. Returns (text, filled, unknown)."""

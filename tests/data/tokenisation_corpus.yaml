@@ -36,6 +36,14 @@ cases:
   - {text: "Nothing personal here", expect: "Nothing personal here"}
   - {text: "", expect: ""}
   - {text: "Anna's mother is Annas", expect: "{{PARTNER}}'s mother is Annas"}
+  # Look-alike letters from another alphabet mixed into a name (Cyrillic, Greek, Latin).
+  - {text: "Аnna and Annа", expect: "{{PARTNER}} and {{PARTNER}}"}
+  - {text: "Annа Mаria Ехample", expect: "{{PARTNER_FULL}}"}
+  - {text: "Ζürich and Rеx", expect: "{{CITY}} and {{PET}}"}
+  - {text: "Στη ΘΕΣΣΑΛOΝΙΚΗ", expect: "Στη {{CITY_GR}}"}
+  - {text: "Аnnabel", expect: "Аnnabel"}
+  # A word written wholly in another alphabet is a different word.
+  - {text: "Η Αννα και ο Ρεχ", expect: "Η Αννα και ο Ρεχ"}
 known_gaps:
   - vault: {MONTH: May}
     text: "We met in May. May I join?"
