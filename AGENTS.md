@@ -41,7 +41,9 @@ copied or committed here.
 - Every write to topic files goes through `api.remember` / `api.correct` (or `check --fix`,
   `migrate`, `review` and `undo`), so tokenizing always happens, and runs inside
   `store.recording` so it lands in the change log that `undo` reads. Read-modify-write cycles run inside
-  `store.write_lock` so concurrent apps cannot lose updates. The vault is written only by `Vault.save`.
+  `store.write_lock` so concurrent apps cannot lose updates (`migrate` holds it for the whole run;
+  the lock is not reentrant, so code already holding it calls e.g. `check.check(..., locked=True)`).
+  `undo` never reverts `migrate` changes. The vault is written only by `Vault.save`.
 - MCP tools never return vault values; `write_for_real` returns a location.
 - Log every MCP tool call to `access.jsonl` through `accesslog.append` (it rotates the file).
 - Re-read config per call; don't cache paths or files in the server.

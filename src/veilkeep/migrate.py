@@ -7,6 +7,15 @@ through every step in turn. Before the first step the data folder (and the vault
 it is older than current) is backed up to <state_dir>/backups/ (not synced). Files newer
 than this version of veilkeep understands are refused and left untouched.
 
+The whole migration (format check, backup, steps, final `check --fix`) runs under one
+`store.write_lock`, so a save from an app (through the MCP server) waits for it instead of
+landing between the backup and a step or in a half-migrated folder. If another write holds the
+lock, migrate waits up to LOCK_TIMEOUT seconds, then stops without changing anything.
+
+Migration changes are recorded in the change log (source "migrate"), but `veilkeep undo` does
+not revert them: their `before` text is in the older format (or was a file that the step moved),
+so restoring it would leave a half-migrated folder. The backup is the way back.
+
 Step 1 -> 2 converts the first layout:
 v1: core.md + modules/*.md (front-matter: module, description, covers, sensitivity,
 updated), policy.yaml, inbox/, changelog/.
@@ -149,7 +158,21 @@ Step = Callable[[Paths], dict]
 STEPS: dict[int, Step] = {1: _v1_to_v2}
 
 
-def migrate(paths: Paths) -> dict:
+LOCK_TIMEOUT = 120.0  # seconds to wait for an app's write to finish before giving up
+
+
+def migrate(paths: Paths, *, timeout: float = LOCK_TIMEOUT) -> dict:
+    busy = (
+        f"another veilkeep write (an app saving through the MCP server, or another command) still held "
+        f"the write lock after {timeout:g} seconds. Nothing was migrated. Let it finish (or close the app) "
+        "and run `veilkeep migrate` again."
+    )
+    with store.write_lock(paths.state_dir, timeout=timeout, busy=busy):
+        return _migrate(paths)
+
+
+def _migrate(paths: Paths) -> dict:
+    """The migration itself. The caller holds store.write_lock."""
     current = store.FORMAT_VERSION
     version = data_format(paths)  # refuses newer files before anything is touched
     if version >= current:
@@ -181,7 +204,7 @@ def migrate(paths: Paths) -> dict:
         with store.migrating_to(step + 1), store.recording(paths.state_dir, "migrate"):
             result.update(STEPS[step](paths))
 
-    result["tokenized"] = check.check(paths, fix=True)["fixed"]
+    result["tokenized"] = check.check(paths, fix=True, locked=True)["fixed"]
     result["topics"] = []
     for name in store.topic_names(paths.data_dir):
         topic = store.load(paths.data_dir, name)

@@ -72,9 +72,11 @@ characters, common-word values, and the two work-mode leaks in
 
 - [#91](https://github.com/sp1thas/veilkeep/issues/91): match look-alike letters (Unicode
   confusables, UTS #39) when tokenising. Low.
-- [#92](https://github.com/sp1thas/veilkeep/issues/92): `veilkeep migrate` runs without the
+- [#92](https://github.com/sp1thas/veilkeep/issues/92): `veilkeep migrate` ran without the
   write lock, so a save from an app during a migration could interleave with it. Low (a short,
-  user-started window; old-format files are refused until migrated).
+  user-started window; old-format files are refused until migrated). Fixed: the whole migration
+  (backup, steps, final `check --fix`) now holds one write lock, a racing save waits for it
+  (`tests/test_migrate_lock.py`), and `undo` no longer reverts migration changes.
 - [#93](https://github.com/sp1thas/veilkeep/issues/93): topic files and the data folder are
   created with the umask's permissions (usually readable by other local users), unlike the vault
   and logs. Low; needs a decision because Syncthing syncs permission bits.

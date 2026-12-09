@@ -269,17 +269,23 @@ def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
 
 
 @contextmanager
-def write_lock(state_dir: Path, timeout: float = 30.0) -> Iterator[None]:
+def write_lock(state_dir: Path, timeout: float = 30.0, busy: str = "") -> Iterator[None]:
     """Serialise read-modify-write cycles across processes (several AI apps can run at once).
 
-    The lock file lives in the per-device state dir, which is never synced.
+    The lock file lives in the per-device state dir, which is never synced. `busy` replaces the
+    error raised when the lock is still held after `timeout` seconds. The lock is not reentrant
+    across `write_lock` calls: code that already holds it must not take it again.
     """
     ensure_private_dir(state_dir)
+    lock = FileLock(state_dir / "write.lock", timeout=timeout)
     try:
-        with FileLock(state_dir / "write.lock", timeout=timeout):
-            yield
+        lock.acquire()
     except Timeout:
-        raise VeilkeepError("another veilkeep write is in progress; try again in a moment") from None
+        raise VeilkeepError(busy or "another veilkeep write is in progress; try again in a moment") from None
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 # --- change log ---------------------------------------------------------------------

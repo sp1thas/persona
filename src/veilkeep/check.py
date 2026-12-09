@@ -62,9 +62,14 @@ def conflicts(paths: Paths) -> list[Path]:
     return sorted(p for root in roots if root.exists() for p in root.rglob("*.sync-conflict-*"))
 
 
-def check(paths: Paths, *, fix: bool = False) -> dict:
+def check(paths: Paths, *, fix: bool = False, locked: bool = False) -> dict:
+    """`locked=True`: the caller already holds `store.write_lock` (`migrate`), so don't take it
+    again (a second lock on the same file blocks, even in the same process)."""
     if not fix:
         return _check(paths, fix=False)
+    if locked:
+        with store.recording(paths.state_dir, "check --fix"):
+            return _check(paths, fix=True)
     with store.write_lock(paths.state_dir), store.recording(paths.state_dir, "check --fix"):  # --fix rewrites topic files
         return _check(paths, fix=True)
 

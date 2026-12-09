@@ -34,7 +34,8 @@ converted by hand. Do these steps once per device.
    ```
 
    Files from the very first layout (`modules/`, `inbox`, `policy.yaml`) still need
-   `veilkeep migrate`, which makes a backup first. Files without a format marker are read as
+   `veilkeep migrate`, which makes a backup first. Apps can stay open: a save made while it
+   runs waits for it to finish. Files without a format marker are read as
    the current format and get `format: 2` the next time they are written. A file written by a
    newer Veilkeep is refused with a message instead of being changed.
 
