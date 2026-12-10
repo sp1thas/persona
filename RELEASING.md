@@ -22,19 +22,19 @@ Releases are cut from `main` with a `v*` tag: either pushed from the command lin
 ## Steps
 
 1. Bump the version in `pyproject.toml`, `src/veilkeep/__init__.py` and `server.json` (PEP 440, e.g.
-   `0.9.0b1`; in `server.json` the package `version` is the same and the top-level `version` is
-   its semver spelling, `0.9.0-beta.1`; `tests/test_listings.py` checks they agree), move the
-   CHANGELOG's Unreleased entries under `## [0.9.0b1]`, update
+   `0.9.0b2`; in `server.json` the package `version` is the same and the top-level `version` is
+   its semver spelling, `0.9.0-beta.2`; `tests/test_listings.py` checks they agree), move the
+   CHANGELOG's Unreleased entries under `## [0.9.0b2]`, update
    `docs/upgrading.md` if anything needs action from users, and merge that through a pull
    request.
 2. Create the tag, one of two ways:
-   - **Releases page:** Releases, Draft a new release, choose a new tag `v0.9.0-beta.1` on
+   - **Releases page:** Releases, Draft a new release, choose a new tag `v0.9.0-beta.2` on
      `main`, tick "Set as a pre-release" for alpha, beta and rc versions, and publish. Leave the
      notes empty; the workflow fills them in from the CHANGELOG and attaches the files.
    - **Command line**, from an up-to-date `main`:
 
      ```bash
-     git tag -s v0.9.0-beta.1 -m v0.9.0-beta.1 && git push origin v0.9.0-beta.1
+     git tag -s v0.9.0-beta.2 -m v0.9.0-beta.2 && git push origin v0.9.0-beta.2
      ```
 
      Without a signing key, use `git tag -a` instead of `-s`.

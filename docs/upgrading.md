@@ -33,6 +33,18 @@ converted by hand. Do these steps once per device.
    veilkeep check
    ```
 
+   Topic files and the data folder are now owner-only, like the vault (mode `600` for files,
+   `700` for folders). Files from earlier versions keep their old permissions until they are
+   rewritten, so `veilkeep check` reports them and exits with an error until you run, once on
+   each device:
+
+   ```bash
+   veilkeep check --fix
+   ```
+
+   Syncthing carries the new permissions to your other devices; that is intended. Windows
+   does not use these permissions, so nothing changes there.
+
    Files from the very first layout (`modules/`, `inbox`, `policy.yaml`) still need
    `veilkeep migrate`, which makes a backup first. Apps can stay open: a save made while it
    runs waits for it to finish. Files without a format marker are read as
