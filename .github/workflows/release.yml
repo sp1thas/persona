@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v0.3.0 (signed: `git tag -s v0.3.0 -m v0.3.0`) to build, attest and publish.
+# Push a tag like v0.3.0 (`git tag -s v0.3.0 -m v0.3.0`), or create the release and its tag on the
+# Releases page, to build, attest and publish. The tag's signature is reported, not required.
 # PyPI uses trusted publishing (OIDC): no token is stored in this repository.
 
 on:
@@ -23,16 +24,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Tag must be signed and verified by GitHub
+      - name: Report the tag signature
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Tags created on the Releases page are lightweight and unsigned, so the signature is
+          # reported, not required. The artefacts still get build provenance attestations.
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME")
-          if [ "$(echo "$ref" | jq -r .object.type)" != "tag" ]; then
-            echo "::error::$GITHUB_REF_NAME is a lightweight tag; push a signed tag (git tag -s)"; exit 1
+          if [ "$(echo "$ref" | jq -r .object.type)" = "tag" ]; then
+            verified=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(echo "$ref" | jq -r .object.sha)" --jq .verification.verified)
+            echo "Annotated tag; GitHub-verified signature: $verified" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Lightweight tag (no signature), e.g. created on the Releases page" >> "$GITHUB_STEP_SUMMARY"
           fi
-          verified=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(echo "$ref" | jq -r .object.sha)" --jq .verification.verified)
-          test "$verified" = "true" || { echo "::error::the signature on $GITHUB_REF_NAME is not verified by GitHub"; exit 1; }
       - name: Tag must match the package version
         run: |
           uvx --from packaging python - <<'PY'
@@ -114,5 +118,12 @@ jobs:
         run: |
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*|*a[0-9]*|*b[0-9]*|*rc[0-9]*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* sbom/*.cdx.json --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --notes-file sbom/RELEASE_NOTES.md --verify-tag $prerelease
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Created on the Releases page: fill in the notes and attach the artefacts.
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --notes-file sbom/RELEASE_NOTES.md $prerelease
+            gh release upload "$GITHUB_REF_NAME" dist/* sbom/*.cdx.json --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* sbom/*.cdx.json --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --notes-file sbom/RELEASE_NOTES.md --verify-tag $prerelease
+          fi
